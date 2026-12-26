@@ -48,6 +48,33 @@ class ResConfigSettings(models.TransientModel):
                                     help="e.g. https://abc.trycloudflare.com - where Twilio and Meta reach this server.")
 
 
+    dharti_test_phone = fields.Char('Test phone number', config_parameter='dharti.test_phone',
+                                    help="Your own number, to check SMS and WhatsApp from here.")
+
+    def _dharti_test_send(self, channel):
+        self.execute()  # save what was typed before sending
+        phone = self.env['ir.config_parameter'].sudo().get_param('dharti.test_phone')
+        if not phone:
+            raise UserError(_("Enter a test phone number first."))
+        Msg = self.env['dharti.message'].sudo()
+        text = "धरती एग्री रेंटल्स: यह जाँच संदेश है। Dharti test message."
+        msg = Msg.create({'direction': 'out', 'channel': channel, 'kind': 'text', 'phone': phone,
+                          'body': text, 'state': 'new'})
+        try:
+            (msg._sms_send if channel == 'sms' else msg._wa_send)(text)
+            kind, note = 'success', _("Sent to %(p)s. Check the phone; the Inbox has the log.", p=phone)
+        except Exception as e:  # show the provider's own error text
+            msg.write({'state': 'failed', 'error': str(e)[:500]})
+            kind, note = 'danger', _("Not sent: %s", str(e)[:300])
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'title': _("Test %s", channel.upper()), 'message': note, 'type': kind, 'sticky': kind != 'success'}}
+
+    def action_dharti_test_sms(self):
+        return self._dharti_test_send('sms')
+
+    def action_dharti_test_whatsapp(self):
+        return self._dharti_test_send('whatsapp')
+
     def action_dharti_new_hook_token(self):
         self.env['ir.config_parameter'].sudo().set_param('dharti.hook_token', secrets.token_urlsafe(24))
         self.env['ir.config_parameter'].sudo().set_param('dharti.wa_verify_token',

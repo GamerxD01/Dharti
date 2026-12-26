@@ -15,6 +15,8 @@ class ResConfigSettings(models.TransientModel):
     dharti_wa_app_secret = fields.Char('Meta app secret', config_parameter='dharti.wa_app_secret')
     dharti_wa_template = fields.Char('Approved template name', config_parameter='dharti.wa_template')
     dharti_wa_template_lang = fields.Char('Template language', config_parameter='dharti.wa_template_lang', default='hi')
+    dharti_wa_waba_id = fields.Char('WhatsApp business account ID', config_parameter='dharti.wa_waba_id',
+                                    help="'Messaging account ID' on Meta's API Setup page.")
     dharti_wa_version = fields.Char('Graph API version', config_parameter='dharti.wa_version', default='v21.0')
 
     dharti_sms_url = fields.Char('SMS gateway URL', config_parameter='dharti.sms_url')
@@ -69,6 +71,24 @@ class ResConfigSettings(models.TransientModel):
             kind, note = 'danger', _("Not sent: %s", str(e)[:300])
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
                 'params': {'title': _("Test %s", channel.upper()), 'message': note, 'type': kind, 'sticky': kind != 'success'}}
+
+    def action_dharti_wa_subscribe(self):
+        """Meta only delivers a WhatsApp account's messages to apps the account is subscribed to."""
+        self.execute()
+        P = self.env['ir.config_parameter'].sudo()
+        waba, token = P.get_param('dharti.wa_waba_id'), P.get_param('dharti.wa_token')
+        if not waba or not token:
+            raise UserError(_("Enter the WhatsApp business account ID and the access token first."))
+        base = f"https://graph.facebook.com/{P.get_param('dharti.wa_version') or 'v21.0'}/{waba}/subscribed_apps"
+        headers = {'Authorization': f'Bearer {token}'}
+        r = requests.post(base, headers=headers, timeout=20)
+        if r.status_code >= 300:
+            raise UserError(_("Meta said: %s", r.text[:400]))
+        apps = requests.get(base, headers=headers, timeout=20).json().get('data', [])
+        names = ", ".join((a.get('whatsapp_business_api_data') or {}).get('name', '?') for a in apps) or '-'
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'title': _("WhatsApp connected"), 'type': 'success', 'sticky': True,
+                           'message': _("Messages to this WhatsApp number now go to: %s. Send a WhatsApp message to test.", names)}}
 
     def action_dharti_test_sms(self):
         return self._dharti_test_send('sms')

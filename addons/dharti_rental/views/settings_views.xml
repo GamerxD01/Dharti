@@ -15,6 +15,9 @@
                                 <div class="row"><label class="col-lg-4" for="dharti_wa_token"/><field name="dharti_wa_token" password="True" class="col-lg-8"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_wa_app_secret"/><field name="dharti_wa_app_secret" password="True" class="col-lg-8"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_wa_version"/><field name="dharti_wa_version" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_wa_waba_id"/><field name="dharti_wa_waba_id" class="col-lg-8"/></div>
+                                <button name="action_dharti_wa_subscribe" type="object" string="Send WhatsApp messages to Dharti" class="btn btn-secondary mt8"
+                                        help="Subscribes the WhatsApp business account to this app, so incoming messages reach the webhook."/>
                             </div>
                         </setting>
                         <setting string="Webhook" help="Callback URL: https://YOUR-TUNNEL/dharti/hook/whatsapp, subscribe to 'messages'.">

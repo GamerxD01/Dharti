@@ -85,7 +85,9 @@
                                 </group>
                                 <group>
                                     <field name="equipment_ids" widget="many2many_tags" readonly="1"/>
-                                    <field name="operator_id" readonly="1"/>
+                                    <field name="operator_pref_id" invisible="state != 'request' or not service_needs_operator"
+                                           options="{'no_create': True}" placeholder="Any free operator"/>
+                                    <field name="operator_id" readonly="1" invisible="state == 'request'"/>
                                 </group>
                             </group>
                             <field name="allocation_ids" readonly="1">

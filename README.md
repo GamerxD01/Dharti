@@ -14,7 +14,7 @@
   <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-1E1A15?style=flat-square">
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-2E5E4E?style=flat-square">
   <img alt="OWL" src="https://img.shields.io/badge/UI-OWL%20%2B%20QWeb-A8730C?style=flat-square">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-53%20passing-2E5E4E?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-54%20passing-2E5E4E?style=flat-square">
   <img alt="Languages" src="https://img.shields.io/badge/हिंदी%20%7C%20English-switch-8A4B2A?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-LGPL--3-4A433A?style=flat-square">
 </p>
@@ -129,7 +129,7 @@ The fleet, rates, operators and villages are loaded on install. Phone lines, Wha
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo \
   -d dharti -u dharti_rental --stop-after-init --no-http && docker compose restart odoo
 
-# run the 53 automated tests
+# run the 54 automated tests
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo \
   -d dharti -u dharti_rental --test-tags /dharti_rental --stop-after-init --no-http
 ```
@@ -144,7 +144,7 @@ addons/dharti_rental/
   static/src/    backend/ (Home, Machines, Day plan, Earnings, language switch)  app/ (operator PWA)
                  live/ (public page)  theme/ (Dharti colours on every Odoo screen)
   i18n/hi.po     Hindi for menus, fields and buttons
-  tests/         53 automated tests
+  tests/         54 automated tests
 voicebot/        WebSocket bridge: Exotel audio in, beep, voice detection, WAV to Odoo; plays confirmation calls
 docs/            TECHNICAL.md (why every choice) · SETUP.md (provider setup)
 TESTING.md       30 hands-on test steps mapped to the problem statement

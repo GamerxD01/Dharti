@@ -476,7 +476,7 @@ shared token, and the token can be changed in Settings at any time.
 
 ## 9. How it is tested
 
-- **53 automated tests** (Odoo test framework) cover:
+- **54 automated tests** (Odoo test framework) cover:
   - fair queue order, the double-booking refusal, operator leave, the rain gate and rain sums;
   - bigha conversion, Hindi and Hinglish intake, keypad menus, village vowel slips, voice-note replies;
   - group bookings and group rates, the bill following the job record, tool deposits and late days;

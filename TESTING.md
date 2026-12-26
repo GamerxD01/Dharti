@@ -108,6 +108,12 @@ Home → **Give a date** on the next request.
 → The booking moves to Scheduled. You get a Hindi call saying the date, time and operator (an SMS if it's
 unanswered).
 
+**10b. Choose the operator yourself**
+Setup → Operators lists every operator, with phone, pay per hour and the machines they can run. Add one with **New**.
+On Home, the next request has an **Operator** box: pick someone (or leave "Any free operator"), then **Give a date**.
+The date is the first time that operator and a machine are free. The same choice is on the booking itself
+("Send this operator"). If the operator can't run that machine, you're told why.
+
 **11. Book for twenty families**
 Farmers → Farmer groups: create "Sarpanch group, Pipliya" with a 10 % discount, and add three farmers who have fields.
 Bookings → Book for a group → pick the group and the service → **Make the bookings**.
@@ -242,7 +248,7 @@ switch works. The page refreshes every minute.
 ```
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo -d dharti -u dharti_rental --test-tags /dharti_rental --stop-after-init --no-http
 ```
-→ The last line should say `0 failed, 0 error(s) of 53 tests`.
+→ The last line should say `0 failed, 0 error(s) of 54 tests`.
 
 ---
 

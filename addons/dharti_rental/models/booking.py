@@ -106,6 +106,7 @@ class DhartiBooking(models.Model):
     service_id = fields.Many2one('product.product', required=True, tracking=True,
                                  domain=[('is_dharti_service', '=', True)])
     service_unit = fields.Selection(related='service_id.dharti_unit')
+    service_needs_operator = fields.Boolean(related='service_id.dharti_needs_operator')
     needed_from = fields.Date('Needed from', required=True, default=fields.Date.context_today)
     farmer_note = fields.Text('What the farmer said')
 
@@ -124,6 +125,10 @@ class DhartiBooking(models.Model):
     equipment_ids = fields.Many2many('maintenance.equipment', string='Machines', tracking=True,
                                      domain=[('is_dharti_machine', '=', True), ('dharti_is_tool', '=', False)])
     operator_id = fields.Many2one('hr.employee', domain=[('is_dharti_operator', '=', True)], tracking=True)
+    operator_pref_id = fields.Many2one('hr.employee', 'Send this operator', tracking=True,
+                                       domain=[('is_dharti_operator', '=', True)],
+                                       help="Leave empty to send the first free operator who can run this machine. "
+                                            "Pick one to send only them: the date is the first time they are free.")
     allocation_ids = fields.One2many('dharti.allocation', 'booking_id')
 
     # Field record (filled by the operator on the phone)
@@ -296,7 +301,21 @@ class DhartiBooking(models.Model):
     def _candidate_operators(self):
         kinds = self.service_id.dharti_kind_ids
         ops = self.env['hr.employee'].search([('is_dharti_operator', '=', True)])
-        return ops.filtered(lambda o: not o.dharti_kind_ids or kinds <= o.dharti_kind_ids)
+        able = ops.filtered(lambda o: not o.dharti_kind_ids or kinds <= o.dharti_kind_ids)
+        if self.operator_pref_id:
+            if self.operator_pref_id not in able:
+                raise UserError(_("%(o)s is not set up to run %(s)s. Pick another operator, or add the machine "
+                                  "under Setup → Operators.", o=self.operator_pref_id.name, s=self.service_id.name))
+            return self.operator_pref_id
+        return able
+
+    @api.model
+    def operators_for(self, booking_id):
+        """Operators who can run this request's machines, for the owner's pick list."""
+        b = self.browse(booking_id)
+        kinds = b.service_id.dharti_kind_ids
+        ops = self.env['hr.employee'].search([('is_dharti_operator', '=', True)], order='name')
+        return [{'id': o.id, 'name': o.name} for o in ops if not o.dharti_kind_ids or kinds <= o.dharti_kind_ids]
 
     def _find_slot(self, horizon_days=14):
         """Earliest start inside working hours where every needed machine kind and an operator are free,
@@ -361,6 +380,9 @@ class DhartiBooking(models.Model):
                     return {'start': start, 'end': end, 'machines': pick, 'operator': op,
                             'travel': travel_max, 'source': 'osrm' if any(p[2] == 'osrm' for p in pick) else 'straight'}
                 t += STEP
+        if self.operator_pref_id:
+            raise UserError(_("%(o)s has no free time in the next %(d)s days. Pick another operator or leave it empty.",
+                              o=self.operator_pref_id.name, d=horizon_days))
         raise UserError(_("No free slot in the next %s days for this service.", horizon_days))
 
     def action_schedule(self):

@@ -181,7 +181,9 @@ class DhartiBoard(models.AbstractModel):
                              'phone': phone_key(nxt.farmer_id.phone), 'service': svc(nxt), 'village': village(nxt),
                              'acres': nxt.field_id.area_acres, 'waiting_days': (today - nxt.request_at.date()).days,
                              'needed': nxt.needed_from and nxt.needed_from.isoformat(),
-                             'tool': nxt.service_unit == 'day'} or False,
+                             'tool': nxt.service_unit == 'day',
+                             'operators': nxt.service_needs_operator and Booking.operators_for(nxt.id) or [],
+                             'pref': nxt.operator_pref_id.id or 0} or False,
             'to_bill': to_bill.ids,
             'down': [{'id': m.id, 'name': self._eq_label(m)[0]} for m in machines.filtered(lambda m: m.dharti_status == 'down')],
             'service_due': [{'id': m.id, 'name': self._eq_label(m)[0], 'over': round(-m.dharti_hours_to_service, 1)}

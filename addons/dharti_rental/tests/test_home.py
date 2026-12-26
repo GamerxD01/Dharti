@@ -166,3 +166,25 @@ class TestToolRequest(TransactionCase):
             loan.action_check_in()
             loan.action_settle()
             self.assertEqual(b.state, 'billed')
+
+
+@tagged('post_install', '-at_install', 'dharti')
+class TestPickOperator(TransactionCase):
+
+    def test_chosen_operator_is_sent(self):
+        Msg = type(self.env['dharti.message'])
+        with patch.object(Msg, '_send', lambda *a, **k: False), \
+                patch.object(type(self.env['dharti.booking']), '_drive_minutes', lambda *a: (10, 'straight')):
+            farmer = self.env['res.partner'].create({'name': 'Hari', 'phone': '9844400001', 'is_farmer': True})
+            village = self.env['dharti.village'].search([], limit=1)
+            field = self.env['dharti.field'].create({'farmer_id': farmer.id, 'village_id': village.id,
+                                                     'entered_value': 2, 'entered_unit': 'acre'})
+            svc = self.env.ref('dharti_rental.svc_rotavator')
+            b = self.env['dharti.booking'].create({'farmer_id': farmer.id, 'field_id': field.id, 'service_id': svc.id,
+                                                   'planned_hours': 2})
+            ops = self.env['dharti.booking'].operators_for(b.id)
+            self.assertTrue(ops)
+            pick = self.env['hr.employee'].browse(ops[-1]['id'])
+            b.operator_pref_id = pick
+            b.with_context(dharti_skip_queue_check=True).action_schedule()
+            self.assertEqual(b.operator_id, pick)

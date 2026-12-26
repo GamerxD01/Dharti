@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Operators, kept to what the owner needs: who, phone, pay per hour, which machines they can run. -->
+    <record id="view_operator_list" model="ir.ui.view">
+        <field name="name">hr.employee.list.dharti.operator</field>
+        <field name="model">hr.employee</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" string="Operators">
+                <field name="name" string="Name"/>
+                <field name="mobile_phone" string="Phone" widget="phone"/>
+                <field name="dharti_kind_ids" string="Can run" widget="many2many_tags" options="{'no_create': True}"/>
+                <field name="dharti_hourly_rate" string="Pay per hour"/>
+                <field name="is_dharti_mechanic" string="Also mechanic" optional="show"/>
+                <field name="is_dharti_operator" column_invisible="1"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_operator_form" model="ir.ui.view">
+        <field name="name">hr.employee.form.dharti.operator</field>
+        <field name="model">hr.employee</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form string="Operator">
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="Operator's name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="mobile_phone" string="Phone" widget="phone"/>
+                            <field name="dharti_hourly_rate" string="Pay per hour"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="dharti_kind_ids" string="Can run" widget="many2many_tags" options="{'no_create': True}"/>
+                            <field name="is_dharti_operator" string="Machine operator"/>
+                            <field name="is_dharti_mechanic" string="Also mechanic"/>
+                            <field name="user_id" string="Login for the phone app"/>
+                        </group>
+                    </group>
+                    <p class="text-muted">Days off: Employees → Time Off. An operator on leave is never given a job that day.</p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_operator_search" model="ir.ui.view">
+        <field name="name">hr.employee.search.dharti.operator</field>
+        <field name="model">hr.employee</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="mobile_phone"/>
+                <field name="dharti_kind_ids"/>
+                <filter name="mechanics" string="Mechanics" domain="[('is_dharti_mechanic', '=', True)]"/>
+            </search>
+        </field>
+    </record>
+</odoo>

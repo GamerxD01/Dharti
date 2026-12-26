@@ -50,6 +50,9 @@
         <field name="view_mode">list,form</field>
         <field name="domain">[('is_dharti_operator', '=', True)]</field>
         <field name="context">{'default_is_dharti_operator': True}</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_operator_list')}),
+                                      (0, 0, {'view_mode': 'form', 'view_id': ref('view_operator_form')})]"/>
+        <field name="search_view_id" ref="view_operator_search"/>
     </record>
 
     <!-- Kept short on purpose: five top menus, a few plain items each. Full records stay reachable from the pages. -->

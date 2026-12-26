@@ -1,4 +1,4 @@
-# Hindi translation of the Dharti Agri Rentals module
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
@@ -56,6 +56,12 @@ msgstr "सभी मशीनें"
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__allocation_ids
 msgid "Allocation"
 msgstr "आवंटन"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_list
+msgid "Also mechanic"
+msgstr "मिस्त्री भी"
 
 #. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__amount
@@ -217,6 +223,13 @@ msgstr "किसान को फ़ोन करें"
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_booking__channel__voice_call
 msgid "Called and spoke"
 msgstr "फ़ोन करके बात की"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__dharti_kind_ids
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_list
+msgid "Can run"
+msgstr "कौन सी मशीन चला सकता है"
 
 #. module: dharti_rental
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_form
@@ -509,6 +522,11 @@ msgid "From message"
 msgstr "संदेश से"
 
 #. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_tool_loan__booking_id
+msgid "From request"
+msgstr "माँग से"
+
+#. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_tool_loan__condition_in__good
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_tool_loan__condition_out__good
 msgid "Good"
@@ -530,6 +548,13 @@ msgstr "समूह"
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_booking__channel__group
 msgid "Group booking"
 msgstr "समूह बुकिंग"
+
+#. module: dharti_rental
+#. odoo-python
+#: code:addons/dharti_rental/models/booking.py:0
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_form
+msgid "Hand over the tool"
+msgstr "औज़ार दें"
 
 #. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_message__state__done
@@ -672,6 +697,11 @@ msgid "Loan ends"
 msgstr "कर्ज़ खत्म"
 
 #. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
+msgid "Login for the phone app"
+msgstr "फ़ोन ऐप का लॉगिन"
+
+#. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_subsidy_claim__equipment_id
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_machine_search
 msgid "Machine"
@@ -778,6 +808,7 @@ msgstr "आगे करने का कारण"
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_spare_part__name
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_tool_loan__name
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_village__name
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_list
 msgid "Name"
 msgstr "नाम"
 
@@ -853,6 +884,7 @@ msgstr "दफ़्तर स्टाफ़"
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__operator_id
 #: model:res.groups,name:dharti_rental.group_dharti_operator
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_search
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_pay_search
 msgid "Operator"
 msgstr "ड्राइवर"
@@ -875,8 +907,14 @@ msgid "Operator pay"
 msgstr "ड्राइवर का पैसा"
 
 #. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
+msgid "Operator's name"
+msgstr "ड्राइवर का नाम"
+
+#. module: dharti_rental
 #: model:ir.actions.act_window,name:dharti_rental.action_operators
 #: model:ir.ui.menu,name:dharti_rental.menu_operators
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_list
 msgid "Operators"
 msgstr "ड्राइवर"
 
@@ -943,6 +981,12 @@ msgstr ""
 "दे दिए दबाएँ।"
 
 #. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_list
+msgid "Pay per hour"
+msgstr "प्रति घंटा पैसा"
+
+#. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__payment_state
 msgid "Payment Status"
 msgstr "भुगतान"
@@ -966,6 +1010,9 @@ msgstr "प्रति इंजन घंटा"
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__farmer_phone
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_message__phone
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_tool_loan__farmer_phone
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_voice_session__phone
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_list
 msgid "Phone"
 msgstr "फ़ोन"
 
@@ -1009,6 +1056,11 @@ msgstr "प्लान"
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__planned_hours
 msgid "Planned hours"
 msgstr "अंदाज़न घंटे"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.res_config_settings_view_form_dharti
+msgid "Prepare call questions"
+msgstr "कॉल के सवाल तैयार करें"
 
 #. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_subsidy_claim__purchase_cost
@@ -1186,6 +1238,11 @@ msgid "Send test WhatsApp"
 msgstr "जाँच WhatsApp भेजें"
 
 #. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__operator_pref_id
+msgid "Send this operator"
+msgstr "यह ड्राइवर भेजें"
+
+#. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_message__state__sent
 msgid "Sent"
 msgstr "भेजा"
@@ -1270,6 +1327,7 @@ msgstr "शुरू"
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__state
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_message__state
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_tool_loan__state
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_voice_session__state
 msgid "State"
 msgstr "स्थिति"
 

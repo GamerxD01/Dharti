@@ -15,6 +15,11 @@ class TestDharti(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         env = cls.env
+        # isolate from records already in the database (rolled back after the tests)
+        env['dharti.booking'].search([('state', '=', 'request')]).write({'state': 'cancelled'})
+        env['dharti.allocation'].search([]).write({'active': False})
+        env['hr.employee'].search([('is_dharti_operator', '=', True)]).write({'is_dharti_operator': False})
+        env['maintenance.equipment'].search([('is_dharti_machine', '=', True)]).write({'dharti_status': 'service'})
         cls.district = env['dharti.district'].create({'name': 'Test district', 'bigha_in_acres': 0.25})
         cls.village = env['dharti.village'].create({'name': 'Rampur', 'name_hi': 'रामपुर',
                                                     'district_id': cls.district.id,

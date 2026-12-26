@@ -261,7 +261,8 @@ class DhartiMessage(models.Model):
         if self._sms_ready():
             body = sms_text or text
             try:
-                msg.write({'channel': 'sms', 'body': body, 'sms_parts': sms_segments(body)})
+                msg.write({'channel': 'sms', 'body': body, 'sms_parts': sms_segments(body),
+                           'error': ("\n".join(errors) + " → sent by SMS instead")[:1000] if errors else False})
                 msg._sms_send(body)
                 return msg
             except Exception as e:

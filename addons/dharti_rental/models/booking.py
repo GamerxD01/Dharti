@@ -621,7 +621,7 @@ class DhartiBooking(models.Model):
             })
             move.action_post()
             b.write({'invoice_id': move.id, 'state': 'billed'})
-            b._send_farmer('billed', extra={'amount': move.amount_total, 'invoice': move.name})
+            b._send_farmer('billed', extra={'amount': f"{move.amount_total:.0f}", 'invoice': move.name})
             moves |= move
         if len(moves) == 1:
             return {'type': 'ir.actions.act_window', 'res_model': 'account.move', 'res_id': moves.id, 'view_mode': 'form'}

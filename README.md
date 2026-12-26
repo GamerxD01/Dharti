@@ -64,7 +64,12 @@ Setup:
 4. Optional, for people who call the Twilio number directly: set the number's *A call comes in* webhook to
    `https://YOUR-TUNNEL/dharti/hook/voice/answer?token=TOKEN`.
 
-Twilio SMS is not used for India: Indian SMS needs DLT registration, so SMS goes through the Android gateway.
+**No spare SIM?** Use the Twilio number itself as the missed-call line: set its *A call comes in* webhook to
+`https://YOUR-TUNNEL/dharti/hook/voice/missed?token=TOKEN`. Twilio rejects the call, so the caller is not charged
+for an unanswered call, and Dharti calls back six seconds later. Tick **Send SMS through Twilio** to send
+confirmations from the Twilio number, and set *A message comes in* to
+`https://YOUR-TUNNEL/dharti/hook/twilio/sms?token=TOKEN` for replies. Indian carriers may filter SMS from numbers
+without DLT registration, so test delivery first; for real use, a dedicated SIM in the Android gateway is better.
 
 ## Run it on your laptop
 
@@ -152,5 +157,5 @@ addons/dharti_rental/
   controllers/           operator app API, webhooks, public queue
   static/src/app/        operator phone app (offline, service worker)
   static/src/backend/    owner dashboard and machine board (OWL)
-  tests/                 automated tests (20)
+  tests/                 automated tests (21)
 ```

@@ -146,6 +146,26 @@ class DhartiWebhooks(http.Controller):
                             external_id=kw.get('CallSid') or url)
         return self._twiml(f'<Say language="hi-IN">{self.VOICE_THANKS}</Say><Hangup/>')
 
+    @http.route('/dharti/hook/voice/missed', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
+    def voice_missed(self, **kw):
+        """Twilio number used as a missed-call line: reject (caller not charged), then call back."""
+        if not self._voice_ok(kw):
+            return Response('forbidden', status=403)
+        number = kw.get('From')
+        if number:
+            request.env['dharti.message'].sudo().with_context(dharti_callback_delay=6)._ingest(
+                'missed_call', number, body='Missed call (Twilio)', kind='call', external_id=kw.get('CallSid'))
+        return self._twiml('<Reject reason="busy"/>')
+
+    @http.route('/dharti/hook/twilio/sms', type='http', auth='public', methods=['POST'], csrf=False)
+    def twilio_sms(self, **kw):
+        if not self._voice_ok(kw):
+            return Response('forbidden', status=403)
+        if kw.get('From') and kw.get('Body') is not None:
+            request.env['dharti.message'].sudo()._ingest('sms', kw['From'], body=kw['Body'],
+                                                         external_id=kw.get('MessageSid'))
+        return self._twiml('')
+
     # ------------------------------------------------------------------ public fair-queue board
     @http.route('/dharti/queue', type='http', auth='public', website=False)
     def public_queue(self, **kw):

@@ -1,4 +1,6 @@
 import base64
+import threading
+import time
 import hashlib
 import hmac
 import logging
@@ -6,7 +8,8 @@ from datetime import timedelta
 
 import requests
 
-from odoo import api, fields, models, _
+from odoo import SUPERUSER_ID, api, fields, models, _
+from odoo.modules.registry import Registry
 from odoo.exceptions import UserError
 
 from .partner import phone_key
@@ -157,7 +160,16 @@ class DhartiMessage(models.Model):
 
     @api.model
     def _sms_ready(self):
+        return self._android_sms_ready() or self._twilio_sms_ready()
+
+    @api.model
+    def _android_sms_ready(self):
         return bool(self._param('sms_url') and self._param('sms_user'))
+
+    @api.model
+    def _twilio_sms_ready(self):
+        return bool(self._param('twilio_sms') == 'True' and self._param('voice_account_sid')
+                    and self._param('voice_auth_token') and self._param('voice_number'))
 
     # ------------------------------------------------------------------ sending
     @api.model
@@ -267,6 +279,8 @@ class DhartiMessage(models.Model):
 
     def _sms_send(self, text):
         self.ensure_one()
+        if not self._android_sms_ready():
+            return self._twilio_sms_send(text)
         base = self._param('sms_url').rstrip('/')
         r = requests.post(f"{base}/messages", timeout=20,
                           auth=(self._param('sms_user'), self._param('sms_password')),
@@ -275,6 +289,15 @@ class DhartiMessage(models.Model):
             raise UserError(r.text[:500])
         data = r.json() if r.content else {}
         self.write({'state': 'sent', 'external_id': data.get('id'), 'channel': 'sms'})
+
+    def _twilio_sms_send(self, text):
+        sid = self._param('voice_account_sid')
+        r = requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json", timeout=20,
+                          auth=(sid, self._param('voice_auth_token')),
+                          data={'To': '+' + _wa_number(self.phone), 'From': self._param('voice_number'), 'Body': text})
+        if r.status_code >= 300:
+            raise UserError(r.text[:500])
+        self.write({'state': 'sent', 'external_id': r.json().get('sid'), 'channel': 'sms'})
 
     # ------------------------------------------------------------------ receiving
     @api.model
@@ -322,32 +345,54 @@ class DhartiMessage(models.Model):
                     and self._param('voice_number') and self._param('public_url') and self._param('hook_token'))
 
     @api.model
-    def _twilio_callback(self, phone, partner=None):
-        """Call the farmer back so they can speak their request; the caller pays nothing."""
+    def _twilio_callback(self, phone, partner=None, delay=0):
+        """Call the farmer back so they can speak their request; the caller pays nothing.
+
+        With a delay (after Twilio has just rejected the farmer's own call), the call is placed a few
+        seconds after this transaction commits, so the farmer's line is free again.
+        """
         if not self._voice_ready():
             return False
         key = phone_key(phone)
         recent = self.sudo().search_count([('direction', '=', 'out'), ('channel', '=', 'voice'),
-                                            ('phone', 'like', key), ('state', '=', 'sent'),
+                                            ('phone', 'like', key), ('state', 'in', ('new', 'sent')),
                                             ('create_date', '>=', fields.Datetime.now() - timedelta(minutes=10))])
         if recent:
             return False  # one call-back per number every 10 minutes
-        base = self._param('public_url').rstrip('/')
-        sid = self._param('voice_account_sid')
         msg = self.sudo().create({'direction': 'out', 'channel': 'voice', 'kind': 'call', 'phone': phone,
                                   'partner_id': partner.id if partner else False, 'body': 'Call-back to take request'})
+        if not delay:
+            return msg if msg._twilio_place_call() else False
+        dbname, msg_id = self.env.cr.dbname, msg.id
+
+        def later():
+            time.sleep(delay)
+            try:
+                with Registry(dbname).cursor() as cr:
+                    env = api.Environment(cr, SUPERUSER_ID, {})
+                    env['dharti.message'].browse(msg_id)._twilio_place_call()
+            except Exception:
+                _logger.exception("Delayed call-back %s failed", msg_id)
+
+        self.env.cr.postcommit.add(lambda: threading.Thread(target=later, daemon=True).start())
+        return msg
+
+    def _twilio_place_call(self):
+        self.ensure_one()
+        base = self._param('public_url').rstrip('/')
+        sid = self._param('voice_account_sid')
         try:
             r = requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json", timeout=20,
                               auth=(sid, self._param('voice_auth_token')),
-                              data={'To': '+' + _wa_number(phone), 'From': self._param('voice_number'),
+                              data={'To': '+' + _wa_number(self.phone), 'From': self._param('voice_number'),
                                     'Url': f"{base}/dharti/hook/voice/answer?token={self._param('hook_token')}",
                                     'Method': 'POST'})
             if r.status_code >= 300:
                 raise UserError(r.text[:500])
-            msg.write({'state': 'sent', 'external_id': r.json().get('sid')})
-            return msg
+            self.write({'state': 'sent', 'external_id': r.json().get('sid')})
+            return True
         except Exception as e:
-            msg.write({'state': 'failed', 'error': str(e)[:1000]})
+            self.write({'state': 'failed', 'error': str(e)[:1000]})
             return False
 
     def action_call_back(self):

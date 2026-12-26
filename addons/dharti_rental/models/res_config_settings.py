@@ -27,6 +27,9 @@ class ResConfigSettings(models.TransientModel):
     dharti_voice_auth_token = fields.Char('Twilio auth token', config_parameter='dharti.voice_auth_token')
     dharti_voice_number = fields.Char('Twilio phone number', config_parameter='dharti.voice_number',
                                       help="In +1... form, as shown in the Twilio console.")
+    dharti_twilio_sms = fields.Boolean('Send SMS through Twilio', config_parameter='dharti.twilio_sms',
+                                       help="Used when no Android gateway is set up. Indian carriers may filter SMS "
+                                            "from numbers without DLT registration.")
     dharti_public_url = fields.Char('Public URL (tunnel)', config_parameter='dharti.public_url',
                                     help="e.g. https://abc.trycloudflare.com - where Twilio and Meta reach this server.")
 

@@ -131,3 +131,24 @@ class TestKeypad(TransactionCase):
         self.assertEqual(data['To'], '+919111111111')
         self.assertEqual(data['Url'], 'https://x.trycloudflare.com/dharti/hook/voice/answer?token=tok')
         self.assertEqual(auth, ('AC1', 'tw-secret'))
+
+    def test_twilio_sms_fallback(self):
+        P = self.env['ir.config_parameter'].sudo()
+        P.set_param('dharti.sms_url', ''); P.set_param('dharti.sms_user', '')
+        for k, v in {'voice_account_sid': 'AC1', 'voice_number': '+15550001111', 'twilio_sms': 'True'}.items():
+            P.set_param(f'dharti.{k}', v)
+        posts = []
+
+        class R:
+            status_code = 201
+            def json(self): return {'sid': 'SM1'}
+        self._p1.stop()
+        try:
+            with patch('odoo.addons.dharti_rental.models.messaging.requests.post',
+                       side_effect=lambda url, **kw: (posts.append((url, kw['data'])), R())[1]):
+                m = self.env['dharti.message']._send_template(self.keypad, 'help')
+        finally:
+            self._p1.start()
+        self.assertEqual(m.state, 'sent')
+        self.assertIn('/Messages.json', posts[0][0])
+        self.assertEqual(posts[0][1]['To'], '+919111111111')

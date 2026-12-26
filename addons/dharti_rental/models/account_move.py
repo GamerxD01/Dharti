@@ -1,6 +1,4 @@
-from urllib.parse import quote
-
-from odoo import api, fields, models, _
+from odoo import api, fields, models
 
 
 class AccountMove(models.Model):
@@ -9,21 +7,7 @@ class AccountMove(models.Model):
     dharti_booking_ids = fields.Many2many('dharti.booking', 'dharti_booking_invoice_rel', 'move_id', 'booking_id',
                                           string='Jobs')
     dharti_village_id = fields.Many2one(related='partner_id.dharti_village_id', store=True, string='Village')
-    dharti_upi_uri = fields.Char(compute='_compute_dharti_upi')
-    dharti_upi_qr_src = fields.Char(compute='_compute_dharti_upi')
     dharti_last_reminder = fields.Date(readonly=True)
-
-    def _compute_dharti_upi(self):
-        vpa = self.env['ir.config_parameter'].sudo().get_param('dharti.upi_vpa')
-        payee = self.env['ir.config_parameter'].sudo().get_param('dharti.upi_name') or self.env.company.name
-        for m in self:
-            if vpa and m.move_type == 'out_invoice' and m.amount_residual > 0:
-                m.dharti_upi_uri = (f"upi://pay?pa={quote(vpa)}&pn={quote(payee)}&am={m.amount_residual:.2f}"
-                                    f"&cu=INR&tn={quote(m.name or '')}")
-            else:
-                m.dharti_upi_uri = False
-            m.dharti_upi_qr_src = (f"/report/barcode/?barcode_type=QR&value={quote(m.dharti_upi_uri, safe='')}"
-                                   f"&width=220&height=220") if m.dharti_upi_uri else False
 
     @api.model
     def _cron_dharti_reminders(self):

@@ -1,21 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- The UPI QR itself comes from Odoo's Indian accounting (company "UPI Id"). This adds the farmer-facing lines. -->
     <template id="report_invoice_document_dharti" inherit_id="account.report_invoice_document">
         <xpath expr="//div[@id='payment_term']" position="after">
-            <div t-if="o.dharti_upi_uri" class="mt-4" style="page-break-inside: avoid;">
-                <table class="table table-borderless" style="width: auto;">
-                    <tr>
-                        <td style="vertical-align: middle; padding-right: 16px;">
-                            <img t-att-src="o.dharti_upi_qr_src"
-                                 style="width: 120px; height: 120px;"/>
-                        </td>
-                        <td style="vertical-align: middle;">
-                            <strong>UPI से भुगतान · Pay by UPI</strong><br/>
-                            <span>₹<t t-out="'%.2f' % o.amount_residual"/> · <t t-out="o.name"/></span><br/>
-                            <span class="text-muted">No GST: hiring of agricultural machinery is exempt.</span>
-                        </td>
-                    </tr>
-                </table>
+            <div t-if="o.move_type == 'out_invoice' and o.partner_id.is_farmer" class="mt-3" style="page-break-inside: avoid;">
+                <p class="mb-1" t-if="o.company_id.l10n_in_upi_id">
+                    <strong>UPI से भुगतान · Pay by UPI:</strong> <t t-out="o.company_id.l10n_in_upi_id"/>
+                    · कीपैड फोन से <strong>*99#</strong> डायल करें (no internet needed)
+                </p>
+                <p class="text-muted mb-0">No GST: hiring of agricultural machinery for farming is exempt.</p>
             </div>
         </xpath>
     </template>

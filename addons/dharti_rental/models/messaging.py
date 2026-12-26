@@ -169,7 +169,7 @@ class DhartiMessage(models.Model):
             tpl = TEMPLATES[key].get(lang) or TEMPLATES[key]['hi']
         vals = {'farmer': partner.name or '', 'ref': '', 'service': '', 'field': '', 'date': '', 'time': '',
                 'operator': '', 'pos': '', 'village': '', 'rain': '', 'qty': '', 'unit': '', 'amount': '',
-                'upi': self._param('upi_vpa') or '-', 'pending': '-', 'tools': '-', 'invoice': ''}
+                'upi': self.env.company.l10n_in_upi_id or '-', 'pending': '-', 'tools': '-', 'invoice': ''}
         if booking:
             from .booking import to_ist
             svc = booking.service_id

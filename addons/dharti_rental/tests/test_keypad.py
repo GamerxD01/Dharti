@@ -20,8 +20,9 @@ class TestKeypad(TransactionCase):
         env['dharti.booking'].search([('state', '=', 'request')]).write({'state': 'cancelled'})
         P = env['ir.config_parameter'].sudo()
         for k, v in {'wa_token': 't', 'wa_phone_id': '1', 'wa_template': 'dharti_update', 'sms_url': 'http://gw',
-                     'sms_user': 'u', 'upi_vpa': 'dharti@upi', 'voice_auth_token': 'tw-secret'}.items():
+                     'sms_user': 'u', 'voice_auth_token': 'tw-secret'}.items():
             P.set_param(f'dharti.{k}', v)
+        env.company.l10n_in_upi_id = 'dharti@upi'
         d = env['dharti.district'].create({'name': 'K district', 'bigha_in_acres': 0.25})
         cls.village = env['dharti.village'].create({'name': 'Sanwer', 'district_id': d.id, 'latitude': 22.97, 'longitude': 75.82})
         cls.keypad = env['res.partner'].create({'name': 'Kallu', 'phone': '9111111111', 'is_farmer': True,

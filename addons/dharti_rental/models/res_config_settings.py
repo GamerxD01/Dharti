@@ -30,8 +30,6 @@ class ResConfigSettings(models.TransientModel):
     dharti_public_url = fields.Char('Public URL (tunnel)', config_parameter='dharti.public_url',
                                     help="e.g. https://abc.trycloudflare.com - where Twilio and Meta reach this server.")
 
-    dharti_upi_vpa = fields.Char('UPI ID for bills', config_parameter='dharti.upi_vpa')
-    dharti_upi_name = fields.Char('UPI payee name', config_parameter='dharti.upi_name')
 
     def action_dharti_new_hook_token(self):
         self.env['ir.config_parameter'].sudo().set_param('dharti.hook_token', secrets.token_urlsafe(24))

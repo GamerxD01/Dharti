@@ -135,7 +135,8 @@ the inbox with a "Transcribe again" button.
 
 ## UPI on bills
 
-Settings → Payments: your UPI ID and payee name. Each bill shows a QR for the amount still owed.
+Settings → Companies → your company → **UPI Id**. Odoo's Indian accounting prints a scan-to-pay QR on every bill;
+Dharti adds the same UPI ID and the `*99#` keypad-phone option to bill SMS and reminders.
 
 ## Where things are
 

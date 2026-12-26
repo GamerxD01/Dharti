@@ -57,14 +57,6 @@
                             </div>
                         </setting>
                     </block>
-                    <block title="Payments">
-                        <setting string="UPI on bills" help="Bills show a scan-to-pay QR for the amount still owed.">
-                            <div class="content-group">
-                                <div class="row mt8"><label class="col-lg-4" for="dharti_upi_vpa"/><field name="dharti_upi_vpa" class="col-lg-8" placeholder="dharti@okaxis"/></div>
-                                <div class="row"><label class="col-lg-4" for="dharti_upi_name"/><field name="dharti_upi_name" class="col-lg-8"/></div>
-                            </div>
-                        </setting>
-                    </block>
                 </app>
             </xpath>
         </field>

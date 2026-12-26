@@ -192,11 +192,5 @@ docs/            TECHNICAL (why every choice, PDF) · SETUP · JUDGE-QA (PDF) ·
 TESTING.md       hands-on test steps mapped to the problem statement
 ```
 
-## Honest limits
-
-- **WhatsApp replies:** Meta's business verification is pending, so replies go by SMS. Incoming texts and voice notes work.
-- **Exotel trial:** it only calls whitelisted numbers.
-- **Inbound SMS:** Fast2SMS only sends, so keypad farmers reply by calling.
-- **UPI payments:** the office registers them; they aren't matched to the bank automatically yet.
 
 <p align="center"><sub>Built solo in 24 hours for the Odoo hackathon grand finale, December 2026.</sub></p>

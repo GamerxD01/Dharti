@@ -18,6 +18,7 @@
                             <field name="is_farmer"/>
                             <field name="dharti_village_id" invisible="not is_farmer" required="is_farmer"/>
                             <field name="dharti_group_id" invisible="not is_farmer"/>
+                            <field name="dharti_phone_kind" invisible="not is_farmer"/>
                             <field name="dharti_lang" invisible="not is_farmer"/>
                         </group>
                         <group>
@@ -51,6 +52,7 @@
             <list>
                 <field name="name"/>
                 <field name="phone"/>
+                <field name="dharti_phone_kind" optional="show"/>
                 <field name="dharti_village_id"/>
                 <field name="dharti_group_id" optional="show"/>
                 <field name="dharti_booking_count"/>

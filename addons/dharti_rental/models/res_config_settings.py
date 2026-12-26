@@ -23,6 +23,9 @@ class ResConfigSettings(models.TransientModel):
     dharti_sarvam_model = fields.Char('Sarvam STT model', config_parameter='dharti.sarvam_model', default='saaras:v3')
     dharti_hook_token = fields.Char('Missed-call webhook token', config_parameter='dharti.hook_token')
 
+    dharti_voice_account_sid = fields.Char('Twilio account SID', config_parameter='dharti.voice_account_sid')
+    dharti_voice_auth_token = fields.Char('Twilio auth token', config_parameter='dharti.voice_auth_token')
+
     dharti_upi_vpa = fields.Char('UPI ID for bills', config_parameter='dharti.upi_vpa')
     dharti_upi_name = fields.Char('UPI payee name', config_parameter='dharti.upi_name')
 

@@ -72,6 +72,39 @@ TEMPLATES = {
     },
 }
 
+SMS_TEMPLATES = {'received': 'धरती: {ref} दर्ज। {service}, कतार में {pos}वां नंबर।',
+    'scheduled': 'धरती: {service} {date} {time} को {field} पर। ऑपरेटर {operator}। {ref}',
+    'cancelled': 'धरती: बुकिंग {ref} रद्द।',
+    'sowing_open': 'धरती: {village} में {rain}मिमी बारिश। बोवनी शुरू, आपका नंबर {pos}।',
+    'otp': 'धरती: {qty} {unit}, ₹{amount}। सहमत हों तो ऑपरेटर को कोड बताएं: {otp}',
+    'done': 'धरती: {field} पर काम पूरा, {qty} {unit}।',
+    'billed': 'धरती बिल {invoice}: ₹{amount}। UPI {upi} या कीपैड फोन से *99# डायल करें।',
+    'follow_up': 'धरती: पराली न जलाएं। {field} के लिए {service} चाहिए तो 1 भेजें।',
+    'breakdown': 'धरती: मशीन खराब, {ref} में देरी। नया समय जल्द।',
+    'reminder': 'धरती: ₹{amount} बाकी (बिल {invoice})। UPI {upi} या *99#',
+    'tool_out': 'धरती: {tool} दिया, जमा ₹{deposit}। {due} तक लौटाएं।',
+    'tool_late': 'धरती: {tool} {days} दिन देर। आज लौटाएं।',
+    'tool_in': 'धरती: {tool} वापस। ₹{refund} जमा लौटाया।',
+    'help': 'धरती: ऐसे लिखें: मशीन बीघा गाँव दिन। जैसे: ROTA 12 BIGHA SANWER KAL। बाकी, कब, रद्द भी भेज सकते हैं।',
+    'dues': 'धरती: आपका कुल बाकी ₹{amount}। UPI {upi} या *99#',
+    'no_dues': 'धरती: आपका कोई बाकी नहीं। धन्यवाद।',
+    'next_job': 'धरती: {service} {date} {time} को {field} पर। {ref}',
+    'no_job': 'धरती: अभी कोई तय काम नहीं। कतार में: {pending}',
+    'tools_held': 'धरती: आपके पास: {tools}',
+    'missed_call': 'धरती: मिस्ड कॉल मिला, जल्द कॉल करेंगे। या लिखें: मशीन बीघा गाँव दिन'}
+
+# Commands any phone can send by SMS
+for _k in ('help', 'dues', 'no_dues', 'next_job', 'no_job', 'tools_held', 'missed_call'):
+    TEMPLATES.setdefault(_k, {'hi': SMS_TEMPLATES[_k]})
+
+
+def sms_segments(text):
+    """Parts an SMS will be split into: 160/153 for plain text, 70/67 once any Hindi letter is in it."""
+    unicode_ = any(ord(c) > 127 for c in text or '')
+    single, multi = (70, 67) if unicode_ else (160, 153)
+    n = len(text or '')
+    return 1 if n <= single else -(-n // multi)
+
 
 def _wa_number(number):
     key = phone_key(number)
@@ -85,7 +118,8 @@ class DhartiMessage(models.Model):
     _rec_name = 'summary'
 
     direction = fields.Selection([('in', 'Incoming'), ('out', 'Outgoing')], required=True, index=True)
-    channel = fields.Selection([('whatsapp', 'WhatsApp'), ('sms', 'SMS'), ('missed_call', 'Missed call')],
+    channel = fields.Selection([('whatsapp', 'WhatsApp'), ('sms', 'SMS'), ('missed_call', 'Missed call'),
+                                ('voice', 'Phone call (spoken)')],
                                required=True)
     kind = fields.Selection([('text', 'Text'), ('audio', 'Voice note'), ('call', 'Call'), ('other', 'Other')],
                             default='text')
@@ -102,6 +136,7 @@ class DhartiMessage(models.Model):
     error = fields.Text()
     booking_id = fields.Many2one('dharti.booking', index=True)
     parsed_json = fields.Text(readonly=True)
+    sms_parts = fields.Integer('SMS parts', readonly=True)
     summary = fields.Char(compute='_compute_summary')
 
     _external_uniq = models.Constraint('UNIQUE (channel, external_id)', 'Duplicate message delivery ignored.')
@@ -126,11 +161,15 @@ class DhartiMessage(models.Model):
 
     # ------------------------------------------------------------------ sending
     @api.model
-    def _render(self, partner, key, booking=None, extra=None):
+    def _render(self, partner, key, booking=None, extra=None, channel='whatsapp'):
         lang = partner.dharti_lang or 'hi'
-        tpl = TEMPLATES[key].get(lang) or TEMPLATES[key]['hi']
+        if channel == 'sms' and lang == 'hi' and key in SMS_TEMPLATES:
+            tpl = SMS_TEMPLATES[key]
+        else:
+            tpl = TEMPLATES[key].get(lang) or TEMPLATES[key]['hi']
         vals = {'farmer': partner.name or '', 'ref': '', 'service': '', 'field': '', 'date': '', 'time': '',
-                'operator': '', 'pos': '', 'village': '', 'rain': '', 'qty': '', 'unit': '', 'amount': ''}
+                'operator': '', 'pos': '', 'village': '', 'rain': '', 'qty': '', 'unit': '', 'amount': '',
+                'upi': self._param('upi_vpa') or '-', 'pending': '-', 'tools': '-', 'invoice': ''}
         if booking:
             from .booking import to_ist
             svc = booking.service_id
@@ -151,30 +190,47 @@ class DhartiMessage(models.Model):
         return tpl.format(**vals)
 
     @api.model
+    def _channel_for(self, partner):
+        """Keypad phones never get WhatsApp. Smartphones get it when it can actually be delivered."""
+        if not self._wa_ready() or partner.dharti_phone_kind == 'keypad':
+            return 'sms'
+        key = phone_key(partner.phone)
+        in_session = bool(self.sudo().search_count([
+            ('direction', '=', 'in'), ('channel', '=', 'whatsapp'), ('phone', 'like', key),
+            ('create_date', '>=', fields.Datetime.now() - timedelta(hours=23, minutes=50))]))
+        if in_session or (partner.dharti_phone_kind == 'smartphone' and self._param('wa_template')):
+            return 'whatsapp'
+        return 'sms'
+
+    @api.model
     def _send_template(self, partner, key, booking=None, extra=None):
         if not partner or not partner.phone:
             return False
-        text = self._render(partner, key, booking=booking, extra=extra)
-        return self._send(partner, text, booking=booking)
+        channel = self._channel_for(partner)
+        wa_text = self._render(partner, key, booking=booking, extra=extra, channel='whatsapp')
+        sms_text = self._render(partner, key, booking=booking, extra=extra, channel='sms')
+        return self._send(partner, wa_text if channel == 'whatsapp' else sms_text, booking=booking,
+                          sms_text=sms_text, channel=channel)
 
     @api.model
-    def _send(self, partner, text, booking=None):
-        """WhatsApp if the farmer messaged us in the last 24 h (free-form allowed) or a template is set;
-        otherwise SMS through the Android gateway. Every attempt is logged, sent or not."""
-        phone = partner.phone
-        msg = self.sudo().create({'direction': 'out', 'channel': 'whatsapp', 'phone': phone, 'partner_id': partner.id,
-                                  'body': text, 'booking_id': booking.id if booking else False, 'state': 'new'})
+    def _send(self, partner, text, booking=None, sms_text=None, channel=None):
+        """Send on the chosen channel, fall back to SMS, and log every attempt, sent or not."""
+        channel = channel or self._channel_for(partner)
+        msg = self.sudo().create({'direction': 'out', 'channel': channel, 'phone': partner.phone,
+                                  'partner_id': partner.id, 'body': text,
+                                  'booking_id': booking.id if booking else False, 'state': 'new'})
         errors = []
-        if self._wa_ready():
+        if channel == 'whatsapp':
             try:
                 msg._wa_send(text)
                 return msg
             except Exception as e:
                 errors.append(f"WhatsApp: {e}")
         if self._sms_ready():
+            body = sms_text or text
             try:
-                msg.channel = 'sms'
-                msg._sms_send(text)
+                msg.write({'channel': 'sms', 'body': body, 'sms_parts': sms_segments(body)})
+                msg._sms_send(body)
                 return msg
             except Exception as e:
                 errors.append(f"SMS: {e}")
@@ -242,6 +298,25 @@ class DhartiMessage(models.Model):
         return hmac.compare_digest(digest, signature)
 
     @api.model
+    def _twilio_valid(self, url, params, signature):
+        """Twilio signs base64(HMAC-SHA1(auth_token, url + sorted key/value pairs))."""
+        token = self._param('voice_auth_token')
+        if not token:
+            return True
+        if not signature:
+            return False
+        data = url + ''.join(k + str(params[k]) for k in sorted(params))
+        digest = base64.b64encode(hmac.new(token.encode(), data.encode(), hashlib.sha1).digest()).decode()
+        return hmac.compare_digest(digest, signature)
+
+    @api.model
+    def _download_recording(self, url):
+        auth = (self._param('voice_account_sid'), self._param('voice_auth_token')) if self._param('voice_account_sid') else None
+        r = requests.get(url, auth=auth, timeout=30)
+        r.raise_for_status()
+        return r.content, r.headers.get('Content-Type', 'audio/wav').split(';')[0]
+
+    @api.model
     def _wa_download_media(self, media_id):
         ver = self._param('wa_version', 'v21.0')
         headers = {'Authorization': f"Bearer {self._param('wa_token')}"}
@@ -271,6 +346,8 @@ class DhartiMessage(models.Model):
         if external_id and self.sudo().search_count([('channel', '=', channel), ('external_id', '=', external_id)]):
             return self.browse()
         partner = self.env['res.partner'].sudo()._dharti_find_by_phone(phone)
+        if partner and channel == 'whatsapp' and partner.dharti_phone_kind != 'smartphone':
+            partner.dharti_phone_kind = 'smartphone'
         msg = self.sudo().create({'direction': 'in', 'channel': channel, 'phone': phone, 'body': body, 'kind': kind,
                                   'external_id': external_id, 'partner_id': partner.id or False})
         if audio:

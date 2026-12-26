@@ -27,6 +27,34 @@ Nothing is pre-filled. The only shipped data is Dharti's published rate card (Tr
 Seed Drill ₹900/acre, Combine ₹2,000/acre, Small Tools ₹300/day with ₹1,000 deposit). The straw reaper has no
 published rate, so it starts at ₹0 until the owner sets it.
 
+## Farmers with keypad phones
+
+Many farmers have a keypad phone: calls and SMS, no apps. Every step works for them:
+
+| Need | Keypad farmer does | System does |
+|---|---|---|
+| Book | Sends an SMS like `ROTA 12 BIGHA SANWER KAL`, or **calls and speaks** | SMS is read like WhatsApp. A call plays a Hindi prompt, records up to 60 s, Sarvam transcribes it, and it becomes a draft booking. |
+| Can't type or call long | Gives a missed call | Logged for a call-back; an SMS tells them the format |
+| When is my machine coming? | SMS `कब` / `KAB` | Replies with date, time and field, or their queue position |
+| What do I owe? | SMS `बाकी` / `BAKI` | Replies with the total due and how to pay |
+| Cancel | SMS `रद्द` / `RADD` / `CANCEL` | Cancels their latest request that hasn't started |
+| Which tools do I have? | SMS `औज़ार` / `TOOL` | Lists tools with due dates |
+| Confirm a straw reaper suggestion | SMS `1` | Confirms it |
+| Agree to the work done | Reads the code that comes by SMS to the operator | Same OTP as smartphones; or signs on the operator's phone |
+| Pay without internet | Dials `*99#` (UPI 123PAY USSD) | The bill SMS includes the UPI ID and `*99#` |
+
+Each farmer has a **Phone type**. Keypad phones only ever get SMS; a farmer is switched to smartphone
+automatically the first time they write on WhatsApp. Hindi SMS fit only 70 characters per part, so every
+message has a short SMS version, and the inbox shows how many parts each one used.
+
+### Call-and-speak line (Twilio)
+
+Buy a voice-capable number in Twilio, then under the number's *A call comes in* webhook set
+`https://YOUR-TUNNEL/dharti/hook/voice/answer?token=TOKEN` (TOKEN = the missed-call token in Settings).
+Enter the Twilio account SID and auth token in Settings so request signatures are checked and recordings can be
+downloaded. Any provider that can POST `From` and `RecordingUrl` to `/dharti/hook/voice/recorded?token=TOKEN`
+works the same way.
+
 ## Run it on your laptop
 
 1. Install Docker Desktop.
@@ -112,5 +140,5 @@ addons/dharti_rental/
   controllers/           operator app API, webhooks, public queue
   static/src/app/        operator phone app (offline, service worker)
   static/src/backend/    owner dashboard and machine board (OWL)
-  tests/                 automated tests
+  tests/                 automated tests (19)
 ```

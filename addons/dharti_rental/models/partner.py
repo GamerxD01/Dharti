@@ -39,6 +39,9 @@ class ResPartner(models.Model):
     dharti_booking_ids = fields.One2many('dharti.booking', 'farmer_id')
     dharti_booking_count = fields.Integer(compute='_compute_dharti_stats')
     dharti_due = fields.Monetary('Amount owed', compute='_compute_dharti_stats', currency_field='currency_id')
+    dharti_phone_kind = fields.Selection([('keypad', 'Keypad phone (calls and SMS only)'), ('smartphone', 'Smartphone (WhatsApp)')],
+                                         'Phone type', help="Keypad phones only ever get SMS. Set to smartphone automatically "
+                                                       "when the farmer writes on WhatsApp.")
     dharti_lang = fields.Selection([('hi', 'Hindi'), ('en', 'English')], 'Message language', default='hi')
 
     @api.depends('phone')

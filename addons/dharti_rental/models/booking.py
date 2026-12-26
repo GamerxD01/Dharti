@@ -28,7 +28,7 @@ STATES = [
 ]
 CHANNELS = [
     ('call', 'Phone call'), ('missed_call', 'Missed call'), ('whatsapp', 'WhatsApp'),
-    ('voice_note', 'WhatsApp voice note'), ('sms', 'SMS'), ('walk_in', 'Walk-in'),
+    ('voice_note', 'WhatsApp voice note'), ('voice_call', 'Called and spoke'), ('sms', 'SMS'), ('walk_in', 'Walk-in'),
     ('group', 'Group booking'), ('auto', 'Follow-up suggestion'),
 ]
 

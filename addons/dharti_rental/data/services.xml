@@ -33,7 +33,7 @@
         <field name="dharti_unit">acre</field>
         <field name="list_price">2000</field>
         <field name="dharti_kind_ids" eval="[(6, 0, [ref('kind_harvester')])]"/>
-        <field name="dharti_keywords">हार्वेस्टर,कंबाइन,कम्बाइन,कटाई,फसल काटना,harvester,combine,katai,harvest</field>
+        <field name="dharti_keywords">हार्वेस्टर,कंबाइन,कम्बाइन,कटाई,फसल काटना,harvester,harv,combine,katai,harvest</field>
         <field name="taxes_id" eval="[(5, 0, 0)]"/>
     </record>
     <record id="svc_straw_reaper" model="product.product">

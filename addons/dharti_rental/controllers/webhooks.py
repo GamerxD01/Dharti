@@ -103,6 +103,49 @@ class DhartiWebhooks(http.Controller):
                                                      external_id=call_id)
         return Response('ok', status=200)
 
+    # ------------------------------------------------------------------ call and speak (keypad phones)
+    VOICE_PROMPT = ("धरती एग्री रेंटल्स में आपका स्वागत है। बीप के बाद बताइए: कौन सी मशीन, कितने बीघा, "
+                    "कौन सा गाँव, और किस दिन चाहिए। बोलकर कोई भी बटन दबाएं।")
+    VOICE_THANKS = "धन्यवाद। आपकी बात दर्ज हो गई। आपको एस एम एस से जवाब मिलेगा।"
+
+    def _twiml(self, body):
+        xml = f'<?xml version="1.0" encoding="UTF-8"?><Response>{body}</Response>'
+        return Response(xml, status=200, content_type='text/xml; charset=utf-8')
+
+    def _voice_ok(self, kw):
+        token = self._param('hook_token')
+        if not token or not hmac.compare_digest(kw.get('token', ''), token):
+            return False
+        sig = request.httprequest.headers.get('X-Twilio-Signature')
+        params = {k: v for k, v in request.httprequest.form.items()}
+        return request.env['dharti.message'].sudo()._twilio_valid(request.httprequest.url, params, sig)
+
+    @http.route('/dharti/hook/voice/answer', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
+    def voice_answer(self, **kw):
+        if not self._voice_ok(kw):
+            return Response('forbidden', status=403)
+        action = f"/dharti/hook/voice/recorded?token={kw['token']}"
+        return self._twiml(
+            f'<Say language="hi-IN">{self.VOICE_PROMPT}</Say>'
+            f'<Record maxLength="60" playBeep="true" finishOnKey="1234567890*#" action="{action}" method="POST"/>'
+            f'<Say language="hi-IN">कोई आवाज़ नहीं मिली। कृपया दोबारा कॉल करें।</Say>')
+
+    @http.route('/dharti/hook/voice/recorded', type='http', auth='public', methods=['POST'], csrf=False)
+    def voice_recorded(self, **kw):
+        if not self._voice_ok(kw):
+            return Response('forbidden', status=403)
+        number, url = kw.get('From') or kw.get('CallFrom'), kw.get('RecordingUrl')
+        Msg = request.env['dharti.message'].sudo()
+        if number and url:
+            try:
+                audio = Msg._download_recording(url)
+                Msg._ingest('voice', number, kind='audio', external_id=kw.get('CallSid') or url, audio=audio)
+            except Exception:
+                _logger.exception("Voice recording from %s failed", number)
+                Msg._ingest('voice', number, body=f"Recording could not be fetched: {url}", kind='other',
+                            external_id=kw.get('CallSid') or url)
+        return self._twiml(f'<Say language="hi-IN">{self.VOICE_THANKS}</Say><Hangup/>')
+
     # ------------------------------------------------------------------ public fair-queue board
     @http.route('/dharti/queue', type='http', auth='public', website=False)
     def public_queue(self, **kw):

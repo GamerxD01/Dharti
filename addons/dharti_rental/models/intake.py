@@ -122,11 +122,14 @@ class DhartiIntake(models.AbstractModel):
         if msg.channel == 'missed_call':
             self._needs_staff(msg, _("Missed call: call the farmer back."))
             if msg.partner_id:
-                self.env['dharti.message']._send(msg.partner_id, "धरती एग्री रेंटल्स: आपका मिस्ड कॉल मिला। हम जल्द ही आपको कॉल करेंगे।")
+                self.env['dharti.message']._send_template(msg.partner_id, 'missed_call')
             return
 
-        text = msg.transcript or msg.body or ''
-        if text.strip() in ('1', '१') and msg.partner_id:
+        text = (msg.transcript or msg.body or '').strip()
+        if msg.partner_id and self._command(msg, text):
+            return
+
+        if text in ('1', '१') and msg.partner_id:
             suggestion = Booking.search([('farmer_id', '=', msg.partner_id.id), ('channel', '=', 'auto'),
                                          ('state', '=', 'request')], order='create_date desc', limit=1)
             if suggestion:
@@ -176,7 +179,7 @@ class DhartiIntake(models.AbstractModel):
 
         booking = Booking.create({
             'farmer_id': partner.id, 'field_id': field.id, 'service_id': parsed['service_id'],
-            'channel': 'voice_note' if msg.kind == 'audio' else msg.channel,
+            'channel': 'voice_call' if msg.channel == 'voice' else ('voice_note' if msg.kind == 'audio' else msg.channel),
             'needed_from': parsed.get('needed_from') or fields.Date.context_today(self),
             'farmer_note': text, 'inbound_id': msg.id,
         })
@@ -187,6 +190,52 @@ class DhartiIntake(models.AbstractModel):
                                     c=dict(msg._fields['channel'].selection)[msg.channel]))
         booking._send_farmer('received')
 
+    COMMANDS = {
+        'dues': ('बाकी', 'baki', 'baaki', 'dues', 'hisab', 'हिसाब'),
+        'when': ('कब', 'kab', 'when', 'status'),
+        'cancel': ('रद्द', 'radd', 'cancel', 'nahi chahiye', 'नहीं चाहिए'),
+        'tools': ('औज़ार', 'औजार', 'tool', 'tools', 'auzar'),
+        'help': ('help', 'madad', 'मदद', '?'),
+    }
+
+    @api.model
+    def _command(self, msg, text):
+        """One-word SMS commands, so a keypad phone can do what the app does."""
+        word = text.lower().strip(' .!?')
+        cmd = next((c for c, words in self.COMMANDS.items() if word in words), None)
+        if not cmd:
+            return False
+        p, Msg, Booking = msg.partner_id, self.env['dharti.message'], self.env['dharti.booking'].sudo()
+        if cmd == 'dues':
+            due = p.dharti_due
+            Msg._send_template(p, 'dues' if due > 0 else 'no_dues', extra={'amount': f"{due:.0f}"})
+        elif cmd == 'when':
+            nxt = Booking.search([('farmer_id', '=', p.id), ('state', 'in', ('scheduled', 'in_progress'))],
+                                 order='start_dt', limit=1)
+            if nxt:
+                nxt._send_farmer('next_job')
+            else:
+                waiting = Booking.search([('farmer_id', '=', p.id), ('state', '=', 'request')])
+                Msg._send_template(p, 'no_job', extra={'pending': ", ".join(
+                    f"{b.name} #{b.queue_position}" for b in waiting) or '-'})
+        elif cmd == 'cancel':
+            b = Booking.search([('farmer_id', '=', p.id), ('state', 'in', ('request', 'scheduled'))],
+                               order='create_date desc', limit=1)
+            if b:
+                b.message_post(body=_("Farmer cancelled by %s.", dict(msg._fields['channel'].selection)[msg.channel]))
+                b.action_cancel()
+                msg.booking_id = b
+            else:
+                Msg._send_template(p, 'no_job', extra={'pending': '-'})
+        elif cmd == 'tools':
+            loans = self.env['dharti.tool.loan'].sudo().search([('farmer_id', '=', p.id), ('state', '=', 'out')])
+            Msg._send_template(p, 'tools_held', extra={'tools': ", ".join(
+                f"{l.equipment_id.name} ({l.due_date.strftime('%d-%m')})" for l in loans) or '-'})
+        else:
+            Msg._send_template(p, 'help')
+        msg.write({'state': 'done', 'parsed_json': json.dumps({'command': cmd})})
+        return True
+
     @api.model
     def _needs_staff(self, msg, note, partner=None):
         # The "Needs staff" inbox lists these; nothing is booked on a guess.
@@ -194,3 +243,8 @@ class DhartiIntake(models.AbstractModel):
         if partner:
             vals['partner_id'] = partner.id
         msg.write(vals)
+        who = partner or msg.partner_id
+        if msg.channel in ('sms', 'voice') and msg.kind != 'call':
+            # tell them the format; staff still sees the message
+            target = who or self.env['res.partner'].new({'name': '', 'phone': msg.phone, 'dharti_lang': 'hi'})
+            self.env['dharti.message']._send(target, self.env['dharti.message']._render(target, 'help', channel='sms'))

@@ -47,6 +47,29 @@ Each farmer has a **Phone type**. Keypad phones only ever get SMS; a farmer is s
 automatically the first time they write on WhatsApp. Hindi SMS fit only 70 characters per part, so every
 message has a short SMS version, and the inbox shows how many parts each one used.
 
+### Exotel (Indian number, recommended in India)
+
+Farmers call your Indian **ExoPhone**. A normal local call. An Exotel flow plays a Hindi greeting, records the
+request and passes the recording to Dharti, which transcribes it and makes a draft booking. The same flow is used
+when Dharti calls a farmer back ("Call farmer now", or a farmer's "call me" message).
+
+1. Sign up for the Exotel trial. Settings → Whitelist Numbers: add the phones you will demo with (OTP).
+2. Settings → API Settings: copy the **API key**, **API token** and **Account SID**; note whether your dashboard is
+   `my.exotel.com` (Singapore) or `my.in.exotel.com` (Mumbai).
+3. App Bazaar → create a flow named **Dharti**:
+   **Greeting** (Hindi: "धरती एग्री रेंटल्स। बीप के बाद बताइए: मशीन, कितने बीघा, गाँव और दिन।") →
+   **Voicemail** (record, up to 60 s) →
+   **Passthru**, URL `https://YOUR-TUNNEL/dharti/hook/exotel/recorded?token=TOKEN`, tick *Make Passthru Async* →
+   **Hangup**. Save, and note the flow's **app ID** in its URL.
+4. Assign the flow to your trial ExoPhone (ExoPhones → your number → connect to flow).
+5. Odoo Settings → Exotel: Voice provider **Exotel**, region, SID, key, token, ExoPhone, flow ID.
+
+### Fast2SMS (SMS without a SIM)
+
+Sign up at fast2sms.com (₹50 free credit), turn on Quick API access on the API Key page, copy the key into
+Settings → Fast2SMS. Quick SMS costs about ₹5 per message and needs no DLT registration; it only sends.
+SMS go out through the Android gateway if one is set up, otherwise Fast2SMS, otherwise Twilio.
+
 ### Call-and-speak line (Twilio)
 
 The farmer gives a **missed call** to Dharti's own Indian number (the Android phone running the SMS gateway).
@@ -157,5 +180,5 @@ addons/dharti_rental/
   controllers/           operator app API, webhooks, public queue
   static/src/app/        operator phone app (offline, service worker)
   static/src/backend/    owner dashboard and machine board (OWL)
-  tests/                 automated tests (22)
+  tests/                 automated tests (23)
 ```

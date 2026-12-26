@@ -39,6 +39,25 @@
                             <button name="action_dharti_new_hook_token" type="object" string="Generate tokens" class="btn-link"/>
                         </setting>
                     </block>
+                    <block title="Exotel (Indian number for calls)">
+                        <setting string="Exotel" help="Farmers call your ExoPhone; the Dharti flow plays a Hindi greeting, records the request and sends it here. The same flow is used to call farmers back.">
+                            <div class="content-group">
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_voice_provider"/><field name="dharti_voice_provider" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_exotel_host"/><field name="dharti_exotel_host" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_exotel_sid"/><field name="dharti_exotel_sid" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_exotel_key"/><field name="dharti_exotel_key" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_exotel_token"/><field name="dharti_exotel_token" password="True" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_exotel_number"/><field name="dharti_exotel_number" class="col-lg-8" placeholder="0xxxxxxxxxx"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_exotel_flow_id"/><field name="dharti_exotel_flow_id" class="col-lg-8"/></div>
+                                <div class="text-muted small mt8">In the flow's Passthru applet use https://YOUR-TUNNEL/dharti/hook/exotel/recorded?token=TOKEN (the missed-call token).</div>
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="Fast2SMS (SMS without a SIM)">
+                        <setting string="Fast2SMS" help="Quick SMS route, no DLT registration needed. Used when no Android gateway is set up.">
+                            <field name="dharti_fast2sms_key" password="True"/>
+                        </setting>
+                    </block>
                     <block title="Call and speak (keypad phones)">
                         <setting string="Twilio voice" help="A farmer calls the Twilio number, Twilio rejects it so it costs nothing, and Dharti calls back to take the request by voice. Fill these in, then press Connect Twilio number.">
                             <div class="content-group">

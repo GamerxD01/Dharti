@@ -166,6 +166,33 @@ class DhartiWebhooks(http.Controller):
                                                          external_id=kw.get('MessageSid'))
         return self._twiml('')
 
+    # ------------------------------------------------------------------ Exotel (Indian ExoPhone)
+    @http.route('/dharti/hook/exotel/recorded', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
+    def exotel_recorded(self, **kw):
+        """Passthru after the Voicemail applet: CallFrom and RecordingUrl arrive as query parameters."""
+        token = self._param('hook_token')
+        if not token or not hmac.compare_digest(kw.get('token', ''), token):
+            return Response('forbidden', status=403)
+        number, url, sid = kw.get('CallFrom') or kw.get('From'), kw.get('RecordingUrl'), kw.get('CallSid')
+        Msg = request.env['dharti.message'].sudo()
+        if number and url:
+            Msg._ingest_recording_later(number, url, sid)
+        elif number:
+            Msg._ingest('missed_call', number, body='Exotel call without a recording', kind='call', external_id=sid)
+        return Response('ok', status=200)
+
+    @http.route('/dharti/hook/exotel/missed', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
+    def exotel_missed(self, **kw):
+        """Optional missed-call flow (Passthru then Hangup): Dharti calls the farmer back."""
+        token = self._param('hook_token')
+        if not token or not hmac.compare_digest(kw.get('token', ''), token):
+            return Response('forbidden', status=403)
+        number = kw.get('CallFrom') or kw.get('From')
+        if number:
+            request.env['dharti.message'].sudo().with_context(dharti_callback_delay=8)._ingest(
+                'missed_call', number, body='Missed call (Exotel)', kind='call', external_id=kw.get('CallSid'))
+        return Response('ok', status=200)
+
     # ------------------------------------------------------------------ public fair-queue board
     @http.route('/dharti/queue', type='http', auth='public', website=False)
     def public_queue(self, **kw):

@@ -33,6 +33,17 @@ class ResConfigSettings(models.TransientModel):
     dharti_twilio_sms = fields.Boolean('Send SMS through Twilio', config_parameter='dharti.twilio_sms',
                                        help="Used when no Android gateway is set up. Indian carriers may filter SMS "
                                             "from numbers without DLT registration.")
+    dharti_voice_provider = fields.Selection([('exotel', 'Exotel (Indian number)'), ('twilio', 'Twilio')],
+                                             'Voice provider', config_parameter='dharti.voice_provider', default='twilio')
+    dharti_exotel_sid = fields.Char('Exotel account SID', config_parameter='dharti.exotel_sid')
+    dharti_exotel_key = fields.Char('Exotel API key', config_parameter='dharti.exotel_key')
+    dharti_exotel_token = fields.Char('Exotel API token', config_parameter='dharti.exotel_token')
+    dharti_exotel_host = fields.Selection([('api.exotel.com', 'Singapore (my.exotel.com)'),
+                                           ('api.in.exotel.com', 'Mumbai (my.in.exotel.com)')],
+                                          'Exotel region', config_parameter='dharti.exotel_host', default='api.exotel.com')
+    dharti_exotel_number = fields.Char('ExoPhone', config_parameter='dharti.exotel_number')
+    dharti_exotel_flow_id = fields.Char('Exotel flow (app) ID', config_parameter='dharti.exotel_flow_id')
+    dharti_fast2sms_key = fields.Char('Fast2SMS API key', config_parameter='dharti.fast2sms_key')
     dharti_public_url = fields.Char('Public URL (tunnel)', config_parameter='dharti.public_url',
                                     help="e.g. https://abc.trycloudflare.com - where Twilio and Meta reach this server.")
 

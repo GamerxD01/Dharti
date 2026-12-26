@@ -160,11 +160,15 @@ class DhartiMessage(models.Model):
 
     @api.model
     def _sms_ready(self):
-        return self._android_sms_ready() or self._twilio_sms_ready()
+        return self._android_sms_ready() or self._fast2sms_ready() or self._twilio_sms_ready()
 
     @api.model
     def _android_sms_ready(self):
         return bool(self._param('sms_url') and self._param('sms_user'))
+
+    @api.model
+    def _fast2sms_ready(self):
+        return bool(self._param('fast2sms_key'))
 
     @api.model
     def _twilio_sms_ready(self):
@@ -280,6 +284,8 @@ class DhartiMessage(models.Model):
     def _sms_send(self, text):
         self.ensure_one()
         if not self._android_sms_ready():
+            if self._fast2sms_ready():
+                return self._fast2sms_send(text)
             return self._twilio_sms_send(text)
         base = self._param('sms_url').rstrip('/')
         r = requests.post(f"{base}/messages", timeout=20,
@@ -289,6 +295,18 @@ class DhartiMessage(models.Model):
             raise UserError(r.text[:500])
         data = r.json() if r.content else {}
         self.write({'state': 'sent', 'external_id': data.get('id'), 'channel': 'sms'})
+
+    def _fast2sms_send(self, text):
+        """Fast2SMS Quick SMS route: works without DLT registration (international route)."""
+        params = {'route': 'q', 'message': text, 'numbers': phone_key(self.phone)}
+        if any(ord(c) > 127 for c in text):
+            params['language'] = 'unicode'
+        r = requests.get('https://www.fast2sms.com/dev/bulkV2', params=params, timeout=20,
+                         headers={'authorization': self._param('fast2sms_key')})
+        data = r.json() if r.content else {}
+        if r.status_code >= 300 or not data.get('return'):
+            raise UserError(str(data.get('message') or r.text)[:500])
+        self.write({'state': 'sent', 'external_id': data.get('request_id'), 'channel': 'sms'})
 
     def _twilio_sms_send(self, text):
         sid = self._param('voice_account_sid')
@@ -340,7 +358,14 @@ class DhartiMessage(models.Model):
         return False
 
     @api.model
+    def _voice_provider(self):
+        return self._param('voice_provider', 'twilio')
+
+    @api.model
     def _voice_ready(self):
+        if self._voice_provider() == 'exotel':
+            return bool(self._param('exotel_sid') and self._param('exotel_key') and self._param('exotel_token')
+                        and self._param('exotel_number') and self._param('exotel_flow_id'))
         return bool(self._param('voice_account_sid') and self._param('voice_auth_token')
                     and self._param('voice_number') and self._param('public_url') and self._param('hook_token'))
 
@@ -362,7 +387,7 @@ class DhartiMessage(models.Model):
         msg = self.sudo().create({'direction': 'out', 'channel': 'voice', 'kind': 'call', 'phone': phone,
                                   'partner_id': partner.id if partner else False, 'body': 'Call-back to take request'})
         if not delay:
-            return msg if msg._twilio_place_call() else False
+            return msg if msg._place_call() else False
         dbname, msg_id = self.env.cr.dbname, msg.id
 
         def later():
@@ -370,12 +395,38 @@ class DhartiMessage(models.Model):
             try:
                 with Registry(dbname).cursor() as cr:
                     env = api.Environment(cr, SUPERUSER_ID, {})
-                    env['dharti.message'].browse(msg_id)._twilio_place_call()
+                    env['dharti.message'].browse(msg_id)._place_call()
             except Exception:
                 _logger.exception("Delayed call-back %s failed", msg_id)
 
         self.env.cr.postcommit.add(lambda: threading.Thread(target=later, daemon=True).start())
         return msg
+
+    def _place_call(self):
+        self.ensure_one()
+        if self._voice_provider() == 'exotel':
+            return self._exotel_place_call()
+        return self._twilio_place_call()
+
+    def _exotel_place_call(self):
+        """Exotel calls the farmer first, then runs the Dharti flow (Hindi greeting, record, Passthru)."""
+        self.ensure_one()
+        sid, host = self._param('exotel_sid'), self._param('exotel_host', 'api.exotel.com')
+        dash = 'my.in.exotel.com' if host.startswith('api.in.') else 'my.exotel.com'
+        try:
+            r = requests.post(f"https://{host}/v1/Accounts/{sid}/Calls/connect.json", timeout=20,
+                              auth=(self._param('exotel_key'), self._param('exotel_token')),
+                              data={'From': '0' + phone_key(self.phone), 'CallerId': self._param('exotel_number'),
+                                    'Url': f"http://{dash}/{sid}/exoml/start_voice/{self._param('exotel_flow_id')}",
+                                    'CallType': 'trans', 'CustomField': f"dharti:{self.id}"})
+            if r.status_code >= 300:
+                raise UserError(r.text[:500])
+            call = (r.json() or {}).get('Call', {})
+            self.write({'state': 'sent', 'external_id': call.get('Sid')})
+            return True
+        except Exception as e:
+            self.write({'state': 'failed', 'error': str(e)[:1000]})
+            return False
 
     def _twilio_place_call(self):
         self.ensure_one()
@@ -404,8 +455,37 @@ class DhartiMessage(models.Model):
         return True
 
     @api.model
+    def _ingest_recording_later(self, phone, url, call_id, tries=4, wait=5):
+        """Fetch a call recording after the webhook has answered; providers can take a few seconds to publish it."""
+        dbname = self.env.cr.dbname
+
+        def run():
+            for attempt in range(tries):
+                time.sleep(wait)
+                try:
+                    with Registry(dbname).cursor() as cr:
+                        env = api.Environment(cr, SUPERUSER_ID, {})
+                        Msg = env['dharti.message']
+                        audio = Msg._download_recording(url)
+                        if len(audio[0]) < 1000 and attempt < tries - 1:
+                            continue  # not published yet
+                        Msg._ingest('voice', phone, kind='audio', external_id=call_id, audio=audio)
+                        return
+                except Exception:
+                    _logger.info("Recording %s not ready (try %s)", url, attempt + 1)
+            with Registry(dbname).cursor() as cr:
+                env = api.Environment(cr, SUPERUSER_ID, {})
+                env['dharti.message']._ingest('voice', phone, body=f"Recording could not be fetched: {url}",
+                                              kind='other', external_id=call_id)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    @api.model
     def _download_recording(self, url):
-        auth = (self._param('voice_account_sid'), self._param('voice_auth_token')) if self._param('voice_account_sid') else None
+        if 'exotel' in (url or ''):
+            auth = (self._param('exotel_key'), self._param('exotel_token')) if self._param('exotel_key') else None
+        else:
+            auth = (self._param('voice_account_sid'), self._param('voice_auth_token')) if self._param('voice_account_sid') else None
         r = requests.get(url, auth=auth, timeout=30)
         r.raise_for_status()
         return r.content, r.headers.get('Content-Type', 'audio/wav').split(';')[0]

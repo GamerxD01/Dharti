@@ -158,3 +158,38 @@ class TestKeypad(TransactionCase):
             m = self._sms_in(self.keypad, 'call me', 'k-call')
         self.assertEqual(m.state, 'done')
         cb.assert_called_once()
+
+    def test_exotel_call_and_fast2sms(self):
+        P = self.env['ir.config_parameter'].sudo()
+        for k, v in {'voice_provider': 'exotel', 'exotel_sid': 'dharti1', 'exotel_key': 'k', 'exotel_token': 't',
+                     'exotel_number': '08012345678', 'exotel_flow_id': '555', 'exotel_host': 'api.in.exotel.com',
+                     'sms_url': '', 'sms_user': '', 'fast2sms_key': 'F2S'}.items():
+            P.set_param(f'dharti.{k}', v)
+        posts, gets = [], []
+
+        class R:
+            status_code = 200
+            content = b'1'
+            def __init__(self, d): self.d = d
+            def json(self): return self.d
+        with patch('odoo.addons.dharti_rental.models.messaging.requests.post',
+                   side_effect=lambda url, **kw: (posts.append((url, kw)), R({'Call': {'Sid': 'EX1'}}))[1]):
+            m = self.env['dharti.message']._twilio_callback('+919111111111', self.keypad)
+        self.assertEqual(m.state, 'sent')
+        url, kw = posts[0]
+        self.assertEqual(url, 'https://api.in.exotel.com/v1/Accounts/dharti1/Calls/connect.json')
+        self.assertEqual(kw['data']['From'], '09111111111')
+        self.assertEqual(kw['data']['Url'], 'http://my.in.exotel.com/dharti1/exoml/start_voice/555')
+        self.assertEqual(kw['auth'], ('k', 't'))
+
+        self._p1.stop()
+        try:
+            with patch('odoo.addons.dharti_rental.models.messaging.requests.get',
+                       side_effect=lambda url, **kw: (gets.append((url, kw)), R({'return': True, 'request_id': 'F1'}))[1]):
+                s = self.env['dharti.message']._send_template(self.keypad, 'help')
+        finally:
+            self._p1.start()
+        self.assertEqual(s.state, 'sent')
+        self.assertEqual(gets[0][1]['params']['route'], 'q')
+        self.assertEqual(gets[0][1]['params']['numbers'], '9111111111')
+        self.assertEqual(gets[0][1]['headers']['authorization'], 'F2S')

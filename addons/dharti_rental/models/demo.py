@@ -326,6 +326,7 @@ class DhartiDemo(models.AbstractModel):
                          'dharti_current_booking_id': b.id})
 
         _logger.info('Demo season: # billing: older jobs billed')
+        self._analyze()
         # billing: older jobs billed, most paid; the last two days still waiting for a bill
         self._demo_billing(created.filtered(lambda b: b.state == 'done'), today, rng)
 
@@ -472,6 +473,13 @@ class DhartiDemo(models.AbstractModel):
         for (_partner, jtype, _week), (moves, pay_day) in full.items():
             self._demo_pay(moves, pay_day, jtype)
 
+    def _analyze(self):
+        """Refresh PostgreSQL's table statistics. The whole season is one transaction; without this the planner
+        still thinks the accounting tables are empty and every payment gets slower than the last."""
+        self.env.flush_all()
+        self.env.cr.execute("ANALYZE account_move, account_move_line, account_payment, account_partial_reconcile, "
+                            "account_full_reconcile, dharti_booking, dharti_allocation, dharti_message, res_partner")
+
     def _demo_pay(self, moves, pay_day, jtype, amount=None):
         """A farmer pays at the counter: a posted customer payment matched to the bills, as Odoo's own
         reconciliation does it (the payment wizard re-reads every payment each time, too slow for a whole season)."""
@@ -487,6 +495,7 @@ class DhartiDemo(models.AbstractModel):
         _PAYS.append(1)
         if len(_PAYS) % 25 == 0:
             _logger.info("Demo season: %s payments", len(_PAYS))
+            self._analyze()
         lines = (moves.line_ids | pay.move_id.line_ids).filtered(
             lambda l: l.account_id.account_type == 'asset_receivable' and not l.reconciled)
         lines.reconcile()
@@ -639,7 +648,8 @@ class DhartiDemo(models.AbstractModel):
         partners.unlink()
         groups.unlink()
         demo_users = env['res.users'].with_context(active_test=False).search([('dharti_demo', '=', True)])
-        env['hr.employee'].search([('user_id', 'in', demo_users.ids)]).write({'user_id': False})
+        for e in env['hr.employee'].search([('user_id', 'in', demo_users.ids)]):
+            e.write({'user_id': False})  # one at a time: Odoo syncs each employee's contact
         for u in demo_users:
             u.write({'active': False, 'login': f'removed-{u.id}-{u.login}'})
         emps = env['hr.employee'].search([('dharti_demo', '=', True)])

@@ -178,6 +178,9 @@ class DhartiIntake(models.AbstractModel):
         said_name = self._extract_name(text)
         if said_name and msg.partner_id.dharti_name_missing:
             msg.partner_id.sudo().write({'name': said_name})
+        elif said_name and msg.partner_id:
+            # "मेरा नाम … है" from a known number with another name: someone sharing the phone
+            msg.partner_id = msg.partner_id.sudo()._dharti_person_on_phone(said_name)
         if msg.kind == 'audio' and len(text) < 3:
             self._needs_staff(msg, _("Voice note had no words we could hear."), reply='retry_audio')
             return

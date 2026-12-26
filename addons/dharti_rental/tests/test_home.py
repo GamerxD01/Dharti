@@ -197,6 +197,16 @@ class TestGuidedCall(TransactionCase):
         self.assertEqual(b3.farmer_id, owner)                 # the phone's owner
         self.assertEqual(self.env['res.partner'].search_count([('dharti_phone_key', '=', '9822200006')]), 2)
 
+    def test_shared_phone_by_text(self):
+        owner = self.env['res.partner'].create({'name': 'Kailash Patel', 'phone': '9822200007', 'is_farmer': True,
+                                                'dharti_village_id': self.village.id})
+        Msg = self.env['dharti.message']
+        Msg._ingest('whatsapp', '+919822200007', body='मेरा नाम गोपाल वर्मा है, rotavator 5 bigha Gulawat kal', external_id='W1')
+        Msg._ingest('whatsapp', '+919822200007', body='rotavator 3 bigha Gulawat parso', external_id='W2')
+        farmers = self.env['dharti.booking'].search([('farmer_id.dharti_phone_key', '=', '9822200007')]).mapped('farmer_id')
+        dbg = (farmers.mapped('name'), Msg.search([('external_id','in',('W1','W2'))]).mapped(lambda m: (m.state, m.error, m.partner_id.name)))
+        self.assertEqual(set(farmers.mapped('name')), {'Gopal Varma', 'Kailash Patel'}, dbg)  # no name given: the phone's owner
+
     def test_known_farmer_skips_name(self):
         p = self.env['res.partner'].create({'name': 'Kailash', 'phone': '9822200002', 'is_farmer': True})
         sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL2', 'phone': '+919822200002', 'partner_id': p.id})

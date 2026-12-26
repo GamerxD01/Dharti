@@ -589,6 +589,9 @@ class DhartiBooking(models.Model):
 
     # ------------------------------------------------------------------ billing
     def action_create_invoice(self):
+        if len(self) > 1 and not self.env.context.get('dharti_bulk'):
+            # many bills at once: in test mode only real farmers' messages reach the test phone, not 15 demo ones
+            return self.with_context(dharti_bulk=True).action_create_invoice()
         moves = self.env['account.move']
         for b in self:
             if b.state != 'done':

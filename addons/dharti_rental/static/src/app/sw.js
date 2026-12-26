@@ -1,5 +1,5 @@
 /* Keeps the operator app usable with no signal: shell and fonts from cache, API always live. */
-const CACHE = "dharti-app-v3";
+const CACHE = "dharti-app-v4";
 const SHELL = [
   "/dharti/app",
   "/dharti_rental/static/src/app/app.css",

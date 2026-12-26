@@ -86,7 +86,7 @@ class DhartiBoard(models.AbstractModel):
         for m in machines.filtered('dharti_emi'):
             due = m._dharti_next_emi(today)
             if due and (due - today).days <= 30:
-                emis.append({'id': m.id, 'name': m.name, 'date': due.isoformat(), 'days': (due - today).days,
+                emis.append({'id': m.id, 'name': self._eq_label(m)[0], 'date': due.isoformat(), 'days': (due - today).days,
                              'amount': m.dharti_emi})
         emis.sort(key=lambda e: e['date'])
 
@@ -116,6 +116,133 @@ class DhartiBoard(models.AbstractModel):
                 'not_delivered': msgs.search_count([('direction', '=', 'out'), ('state', 'in', ('failed', 'no_channel'))]),
             },
         }
+
+    @api.model
+    def _eq_label(self, eqs):
+        """'Tractor 3' reads 'ट्रैक्टर 3' in Hindi: a name made from the kind is shown with the kind's word."""
+        out = []
+        for e in eqs:
+            kind = e.dharti_kind_id.with_env(self.env)
+            en = kind.with_context(lang='en_US').name if kind else ''
+            if en and e.name.startswith(en + ' ') and kind.name != en:
+                out.append(kind.name + e.name[len(en):])
+            else:
+                out.append(e.name)
+        return out
+
+    @api.model
+    def owner_home(self):
+        """Everything the owner has to act on now, in the order it matters. Each item carries the ids its
+        button needs; the page shows at most a handful of rows per item and links to the full list."""
+        from .partner import phone_key
+        today = datetime.now(IST).date()
+        s_utc = to_utc_naive(datetime.combine(today, datetime.min.time()))
+        e_utc = s_utc + timedelta(days=1)
+        Booking, Msg = self.env['dharti.booking'], self.env['dharti.message']
+        hi = (self.env.user.lang or '').startswith('hi')
+
+        def svc(b):
+            p = b.service_id
+            return (p.dharti_name_hi or p.name) if hi else p.name
+
+        def village(rec):
+            v = rec.village_id if 'village_id' in rec._fields else rec.dharti_village_id
+            return ((v.name_hi or v.name) if hi else v.name) if v else ''
+
+        msgs = Msg.search([('state', '=', 'needs_staff')], order='create_date desc', limit=3)
+        queue = Booking.search([('state', '=', 'request')])
+        to_bill = Booking.search([('state', '=', 'done')])
+        machines = self.env['maintenance.equipment'].search([('is_dharti_machine', '=', True), ('dharti_is_tool', '=', False)])
+        late = self.env['dharti.tool.loan'].search([('is_late', '=', True)], order='due_date', limit=6)
+        jobs = Booking.search([('start_dt', '<', e_utc), ('end_dt', '>', s_utc),
+                               ('state', 'in', ('scheduled', 'in_progress', 'done', 'billed'))], order='start_dt')
+        unpaid = self.env['account.move'].search([('move_type', '=', 'out_invoice'), ('state', '=', 'posted'),
+                                                  ('partner_id.is_farmer', '=', True),
+                                                  ('payment_state', 'in', ('not_paid', 'partial'))])
+        emis = []
+        for m in machines.filtered('dharti_emi'):
+            due = m._dharti_next_emi(today)
+            if due and (due - today).days <= 7:
+                emis.append({'id': m.id, 'name': self._eq_label(m)[0], 'date': due.isoformat(), 'days': (due - today).days,
+                             'amount': m.dharti_emi})
+        nxt = queue[:1]
+        return {
+            'today': today.isoformat(),
+            'lang': 'hi' if hi else 'en',
+            'owed': round(sum(unpaid.mapped('amount_residual')), 2),
+            'owed_farmers': len(unpaid.partner_id),
+            'queue_count': len(queue),
+            'jobs_today': len(jobs),
+            'messages': [{'id': m.id, 'who': m.partner_id.name or '', 'phone': phone_key(m.phone),
+                          'note': m.error or '', 'said': (m.transcript or m.body or '')[:140],
+                          'channel': m.channel, 'kind': m.kind} for m in msgs],
+            'messages_count': Msg.search_count([('state', '=', 'needs_staff')]),
+            'next': nxt and {'id': nxt.id, 'ref': nxt.name, 'farmer': nxt.farmer_id.name,
+                             'phone': phone_key(nxt.farmer_id.phone), 'service': svc(nxt), 'village': village(nxt),
+                             'acres': nxt.field_id.area_acres, 'waiting_days': (today - nxt.request_at.date()).days,
+                             'needed': nxt.needed_from and nxt.needed_from.isoformat()} or False,
+            'to_bill': to_bill.ids,
+            'down': [{'id': m.id, 'name': self._eq_label(m)[0]} for m in machines.filtered(lambda m: m.dharti_status == 'down')],
+            'service_due': [{'id': m.id, 'name': self._eq_label(m)[0], 'over': round(-m.dharti_hours_to_service, 1)}
+                            for m in machines.filtered(lambda m: m.dharti_service_due and m.dharti_status != 'down')],
+            'late_tools': [{'id': l.id, 'tool': self._eq_label(l.equipment_id)[0], 'farmer': l.farmer_id.name,
+                            'phone': phone_key(l.farmer_phone), 'days': (today - l.due_date).days} for l in late],
+            'late_count': self.env['dharti.tool.loan'].search_count([('is_late', '=', True)]),
+            'emis': emis,
+            'jobs': [{'id': b.id, 'time': to_ist(b.start_dt).strftime('%H:%M'), 'service': svc(b),
+                      'farmer': b.farmer_id.name, 'village': village(b), 'state': b.state,
+                      'machines': ', '.join(self._eq_label(b.equipment_ids)), 'operator': b.operator_id.name or ''}
+                     for b in jobs],
+        }
+
+    @api.model
+    def machines_simple(self):
+        """One line per machine and tool, in words an owner uses: ready, in a field (whose), broken, service due."""
+        from .partner import phone_key
+        now = fields.Datetime.now()
+        today = datetime.now(IST).date()
+        hi = (self.env.user.lang or '').startswith('hi')
+        eqs = self.env['maintenance.equipment'].search([('is_dharti_machine', '=', True)], order='dharti_kind_id, name')
+        Alloc = self.env['dharti.allocation']
+        out = []
+        for e in eqs:
+            row = {'id': e.id, 'name': self._eq_label(e)[0], 'kind': e.dharti_kind_id.name, 'tool': e.dharti_is_tool,
+                   'status': e.dharti_status, 'service_due': e.dharti_service_due,
+                   'to_service': round(e.dharti_hours_to_service, 1) if e.dharti_service_interval else None,
+                   'hours': round(e.dharti_engine_hours, 1), 'with': '', 'phone': '', 'where': '', 'until': '',
+                   'late_days': 0}
+            if e.dharti_is_tool:
+                loan = e.dharti_current_loan_id
+                if loan:
+                    row.update({'with': loan.farmer_id.name, 'phone': phone_key(loan.farmer_phone),
+                                'until': loan.due_date and loan.due_date.isoformat(),
+                                'late_days': max((today - loan.due_date).days, 0) if loan.due_date else 0})
+            else:
+                a = Alloc.search([('equipment_id', '=', e.id), ('active', '=', True),
+                                  ('start_dt', '<=', now), ('end_dt', '>', now)], limit=1)
+                if a:
+                    b = a.booking_id
+                    v = b.village_id
+                    row.update({'with': b.farmer_id.name, 'phone': phone_key(b.farmer_id.phone),
+                                'where': ((v.name_hi or v.name) if hi else v.name) if v else '',
+                                'until': to_ist(a.end_dt).strftime('%H:%M')})
+            out.append(row)
+        return {'lang': 'hi' if hi else 'en', 'machines': out}
+
+    @api.model
+    def set_language(self, code):
+        """The Hindi / English switch: install Hindi the first time it is picked, then switch this user."""
+        code = 'hi_IN' if code == 'hi' else 'en_US'
+        Lang = self.env['res.lang'].sudo().with_context(active_test=False)
+        lang = Lang.search([('code', '=', code)], limit=1)
+        if code == 'hi_IN' and (not lang or not lang.active):
+            wizard = self.env['base.language.install'].sudo().create({'lang_ids': [(6, 0, lang.ids)]}) if lang else None
+            if wizard:
+                wizard.lang_install()
+            else:
+                self.env['res.lang'].sudo()._activate_lang(code)
+        self.env.user.sudo().lang = code
+        return code
 
     @api.model
     def machine_day(self, day=None):

@@ -84,14 +84,27 @@ class MaintenanceEquipment(models.Model):
         if self.dharti_status == 'down':
             raise UserError(_("%s is already marked as broken down.", self.name))
         return {
-            'type': 'ir.actions.act_window', 'res_model': 'dharti.breakdown.wizard', 'view_mode': 'form',
+            'type': 'ir.actions.act_window', 'name': _("Report breakdown"),
+            'res_model': 'dharti.breakdown.wizard', 'view_mode': 'form',
             'target': 'new', 'context': {'default_equipment_id': self.id},
         }
 
     def action_dharti_back_in_service(self):
         for e in self:
             e.dharti_status = 'ready'
+            # close the open repair for it, so the repairs list matches what the owner sees
+            open_reqs = self.env['maintenance.request'].search([('equipment_id', '=', e.id), ('stage_id.done', '=', False),
+                                                                ('maintenance_type', '=', 'corrective')])
+            done = self.env['maintenance.stage'].search([('done', '=', True)], limit=1)
+            if done:
+                open_reqs.write({'stage_id': done.id})
             e.message_post(body=_("Back in service."))
+
+    def action_dharti_serviced(self):
+        """Service done: the next one is counted from the hour meter now."""
+        for e in self:
+            e.write({'dharti_last_service_hours': e.dharti_engine_hours, 'dharti_status': 'ready'})
+            e.message_post(body=_("Serviced at %s engine hours.", e.dharti_engine_hours))
 
     @api.model
     def _cron_service_due(self):

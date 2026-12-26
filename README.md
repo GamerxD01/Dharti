@@ -186,6 +186,20 @@ the inbox with a "Transcribe again" button.
 Settings → Companies → your company → **UPI Id**. Odoo's Indian accounting prints a scan-to-pay QR on every bill;
 Dharti adds the same UPI ID and the `*99#` keypad-phone option to bill SMS and reminders.
 
+## For the owner: Home, Machines, Hindi / English
+
+Open Dharti and the first screen is **Home**: three numbers (requests waiting for a date, jobs today, money
+farmers owe) and a to-do list with one button per job: give the next farmer in line a date, call back a
+farmer whose message could not be read, make bills for finished jobs, mark a broken machine fixed or a
+service done, call a farmer who has not returned a tool, and the loan payments due this week.
+
+**Machines** shows every machine and tool as a card: ready, in a field (with whom, till when), broken,
+or service due, with the button for what to do next. The full Odoo records are still under
+Machines → Machine records.
+
+The **English | हिंदी** switch in the top bar changes the whole app for that user (menus, lists, forms,
+the Home and Machines pages, machine names). Hindi is switched on when the module is installed.
+
 ## Where things are
 
 ```
@@ -199,6 +213,7 @@ addons/dharti_rental/
   models/board.py        owner and machine board numbers
   controllers/           operator app API, webhooks, public queue
   static/src/app/        operator phone app (offline, service worker)
-  static/src/backend/    owner dashboard and machine board (OWL)
-  tests/                 automated tests (23)
+  static/src/backend/    Home, Machines, business numbers, day plan, language switch (OWL)
+  i18n/hi.po             Hindi for menus, fields, buttons
+  tests/                 automated tests (46)
 ```

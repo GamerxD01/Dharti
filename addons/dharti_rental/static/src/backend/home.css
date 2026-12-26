@@ -1,0 +1,88 @@
+/* Owner home + machines. Same paper-ledger look as the boards; bigger type, one action per row. */
+.o_dharti_home, .o_dharti_machines { font-size: 16px; }
+.o_dharti [lang="hi"], .o_dharti[lang="hi"] { line-height: 1.55; }
+.o_dharti .dh-date { font-weight: 400; color: var(--muted); font-size: 20px; margin-left: 6px; }
+.o_dharti .dh-section { font-size: 15px; font-weight: 700; color: var(--ink-2); padding: 0; border: 0; margin: 22px 0 8px;
+  text-transform: none; }
+.o_dharti .dh-section small { display: inline; margin-left: 6px; }
+.o_dharti .dh-card { background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 6px; }
+.o_dharti .dh-dot { color: var(--rule-strong); margin: 0 6px; }
+.o_dharti .dh-tag { font-size: 12px; color: var(--muted); border: 1px solid var(--rule); border-radius: 4px; padding: 0 6px;
+  margin-left: 8px; font-weight: 500; vertical-align: 2px; }
+
+/* the three figures are buttons: tap to open the list behind the number */
+.dh-figures-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dh-fig { all: unset; box-sizing: border-box; cursor: pointer; padding: 14px 18px; border-right: 1px solid var(--rule);
+  transition: background-color 140ms cubic-bezier(.23,1,.32,1); }
+.dh-fig:last-child { border-right: 0; }
+.dh-fig:hover { background: #F6F0E4; }
+.dh-fig:focus-visible { outline: 2px solid var(--soil); outline-offset: -2px; }
+.dh-fig span { display: block; font-size: 14px; color: var(--muted); }
+.dh-fig strong { display: block; font-size: 32px; font-weight: 500; letter-spacing: -0.02em; margin-top: 2px; }
+.dh-fig.owed strong { color: var(--brick); }
+
+/* to-do list: label column, what it is, the buttons */
+.dh-todo { list-style: none; margin: 0; padding: 0; background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 6px; }
+.dh-todo li { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; gap: 16px; align-items: center;
+  padding: 14px 16px; border-top: 1px solid var(--rule); }
+.dh-todo li:first-child { border-top: 0; }
+.dh-todo-k { font-size: 13px; font-weight: 700; color: var(--soil); align-self: start; padding-top: 3px; }
+.dh-todo-k.bad { color: var(--brick); }
+.dh-todo-k.warn { color: var(--turmeric); }
+.dh-todo-main { font-size: 17px; }
+.dh-todo-body small { margin-top: 2px; }
+.dh-todo-body small a { color: var(--soil); text-decoration: underline; text-underline-offset: 2px; }
+.dh-todo-act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.dh-todo-act .dh-btn, .dh-mcard .dh-btn { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+a.dh-btn:hover { color: var(--soil-ink); }
+a.dh-btn.ghost:hover { color: var(--ink); }
+
+.dh-jobs { width: 100%; border-collapse: collapse; }
+.dh-jobs td { padding: 10px 16px; border-top: 1px solid var(--rule); vertical-align: top; }
+.dh-jobs tr:first-child td { border-top: 0; }
+.dh-jobs tr { cursor: pointer; }
+.dh-jobs tr:hover td { background: #F6F0E4; }
+.dh-jobs td:first-child { width: 70px; color: var(--ink-2); }
+.dh-state { font-size: 13px; border-radius: 4px; padding: 2px 8px; background: #ECE5D6; color: var(--ink-2); white-space: nowrap; }
+.dh-state.s-in_progress { background: #DCE8E1; color: var(--green); }
+.dh-state.s-done { background: #F2E5C8; color: #7A5408; }
+
+/* language switch */
+.dh-lang { display: inline-flex; border: 1px solid var(--rule-strong, #BFB3A0); border-radius: 6px; overflow: hidden;
+  background: var(--sheet, #FBF8F1); }
+.dh-lang button { border: 0; background: none; padding: 7px 14px; font-size: 14px; color: var(--ink-2, #4A433A); cursor: pointer;
+  font-family: "Mukta", system-ui, sans-serif; transition: background-color 140ms cubic-bezier(.23,1,.32,1); }
+.dh-lang button + button { border-left: 1px solid var(--rule, #DDD4C3); }
+.dh-lang button.on { background: var(--ink, #1E1A15); color: var(--sheet, #FBF8F1); }
+.dh-lang button:not(.on):hover { background: #EFE7D8; }
+.o_dharti_systray { padding: 0 8px; }
+.o_dharti_systray .dh-lang button { padding: 3px 10px; font-size: 13px; }
+
+/* machines */
+.dh-head-right { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.dh-count { margin-left: 4px; opacity: .7; }
+.dh-mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.dh-mcard { background: var(--sheet); border: 1px solid var(--rule-strong); border-left: 4px solid var(--green);
+  border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.dh-mtop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dh-mlink { font-size: 17px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.dh-mlink:hover { text-decoration: underline; text-underline-offset: 3px; color: var(--ink); }
+.o_dharti .dh-btn { line-height: 1.2; }
+.dh-pill { font-size: 13px; font-weight: 700; color: var(--green); white-space: nowrap; }
+.dh-mcard.st-out { border-left-color: var(--soil); } .dh-mcard.st-out .dh-pill { color: var(--soil); }
+.dh-mcard.st-down, .dh-mcard.st-service { border-left-color: var(--brick); }
+.dh-mcard.st-down .dh-pill, .dh-mcard.st-service .dh-pill { color: var(--brick); }
+.dh-mcard.st-due { border-left-color: var(--turmeric); } .dh-mcard.st-due .dh-pill { color: var(--turmeric); }
+.dh-mwho { font-size: 15px; }
+.dh-mmeta { font-size: 13px; color: var(--muted); }
+.dh-mact { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
+.dh-mact .dh-btn { padding: 6px 12px; font-size: 14px; min-height: 40px; }
+
+@media (max-width: 760px) {
+  .o_dharti { padding: 16px 14px 40px; }
+  .dh-figures-3 { grid-template-columns: 1fr; }
+  .dh-fig { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .dh-todo li { grid-template-columns: 1fr; gap: 8px; }
+  .dh-todo-act { justify-content: flex-start; }
+  .dh-jobs td:nth-child(4) { display: none; }
+}

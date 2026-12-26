@@ -71,3 +71,9 @@ class DhartiPreload(models.AbstractModel):
         harvester_kind = env.ref('dharti_rental.kind_harvester')
         for emp in Emp.search([('is_dharti_operator', '=', True), ('dharti_hourly_rate', '=', 0)]):
             emp.dharti_hourly_rate = RATE_HARVESTER if harvester_kind in emp.dharti_kind_ids else RATE_TRACTOR
+
+        # Hindi for the language switch: turned on here so the first switch is instant.
+        Lang = env['res.lang'].with_context(active_test=False)
+        hindi = Lang.search([('code', '=', 'hi_IN')], limit=1)
+        if hindi and not hindi.active:
+            env['base.language.install'].create({'lang_ids': [(6, 0, hindi.ids)]}).lang_install()

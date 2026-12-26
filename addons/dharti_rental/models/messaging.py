@@ -853,6 +853,8 @@ class DhartiMessage(models.Model):
         if external_id and self.sudo().search_count([('channel', '=', channel), ('external_id', '=', external_id)]):
             return self.browse()
         partner = self.env['res.partner'].sudo()._dharti_find_by_phone(phone)
+        if self.env.context.get('dharti_farmer_id'):  # the caller said who they are (shared phone)
+            partner = self.env['res.partner'].sudo().browse(self.env.context['dharti_farmer_id'])
         if partner and channel == 'whatsapp' and partner.dharti_phone_kind != 'smartphone':
             partner.dharti_phone_kind = 'smartphone'
         msg = self.sudo().create({'direction': 'in', 'channel': channel, 'phone': phone, 'body': body, 'kind': kind,

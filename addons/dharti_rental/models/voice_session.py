@@ -258,6 +258,9 @@ class DhartiVoiceSession(models.Model):
             parts.append(heard.get('when', ''))
         text = ', '.join(p for p in parts if p) or ' / '.join(v for k, v in heard.items() if k != 'confirm')
         Msg = self.env['dharti.message'].sudo()
+        if a.get('name') and self.partner_id:
+            person = self.partner_id.sudo()._dharti_person_on_phone(a['name'])
+            Msg = Msg.with_context(dharti_farmer_id=person.id)
         msg = Msg._ingest('voice', self.phone, body=text, external_id=self.call_sid)
         if msg:
             msg.transcript = '\n'.join(f"{k}: {v}" for k, v in heard.items()) + (

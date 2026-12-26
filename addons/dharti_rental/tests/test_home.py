@@ -174,6 +174,29 @@ class TestGuidedCall(TransactionCase):
         sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL5', 'phone': '+919822200005', 'partner_id': p.id})
         self.assertEqual(sess._turn('start', b'')[1], 'name')
 
+    def test_shared_phone_new_name(self):
+        """Two people on one phone: each new name is its own farmer, the same name again is not a duplicate."""
+        self.env['ir.config_parameter'].sudo().set_param('dharti.call_ask_name', 'True')
+        owner = self.env['res.partner'].create({'name': 'Kailash Patel', 'phone': '9822200006', 'is_farmer': True,
+                                                'dharti_village_id': self.village.id})
+        def call(sid, name):
+            sess = self.env['dharti.voice.session'].create({'call_sid': sid, 'phone': '+919822200006', 'partner_id': owner.id})
+            sess._turn('start', b'')
+            self.heard = [name, 'गुलावट', 'रोटावेटर', '4 बीघा', 'कल']
+            for step in ('name', 'village', 'machine', 'size', 'when'):
+                sess._turn(step, b'x' * 2000)
+            sess._turn('confirm', b'', '8')
+            sess._turn('finish', b'')
+            return self.env['dharti.booking'].search([('farmer_id.dharti_phone_key', '=', '9822200006')], order='id desc', limit=1)
+        b1 = call('S1', 'मेरा नाम सुरेश यादव है')
+        b2 = call('S2', 'सुरेश यादव')
+        b3 = call('S3', 'कैलाश पटेल')
+        self.assertEqual(b1.farmer_id.name, 'Suresh Yadav')
+        self.assertEqual(b1.farmer_id.dharti_phone_owner_id, owner)
+        self.assertEqual(b2.farmer_id, b1.farmer_id)          # same name again: same farmer, no duplicate
+        self.assertEqual(b3.farmer_id, owner)                 # the phone's owner
+        self.assertEqual(self.env['res.partner'].search_count([('dharti_phone_key', '=', '9822200006')]), 2)
+
     def test_known_farmer_skips_name(self):
         p = self.env['res.partner'].create({'name': 'Kailash', 'phone': '9822200002', 'is_farmer': True})
         sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL2', 'phone': '+919822200002', 'partner_id': p.id})

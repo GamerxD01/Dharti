@@ -53,6 +53,10 @@ class ResPartner(models.Model):
                                          help="Made from a message that had no name in it. Cleared when the farmer "
                                               "sends their name or someone types it in.")
 
+    dharti_phone_owner_id = fields.Many2one(
+        'res.partner', 'Uses the phone of', index=True, ondelete='set null',
+        help="Family members and neighbours often share one phone. Each keeps their own fields, bookings and bills; "
+             "calls and messages go to the shared number.")
     dharti_name_hi = fields.Char('Name in Hindi', help="As the farmer said it. English screens show the name in Latin letters.")
 
     @staticmethod
@@ -102,7 +106,9 @@ class ResPartner(models.Model):
             key = phone_key(p.phone)
             if len(key) != 10:
                 raise ValidationError(_("Farmer %s needs a 10-digit mobile number.", p.name))
-            dup = self.search([('id', '!=', p.id), ('is_farmer', '=', True), ('dharti_phone_key', '=', key)], limit=1)
+            dup = self.search([('id', '!=', p.id), ('is_farmer', '=', True), ('dharti_phone_key', '=', key)]).filtered(
+                lambda d: not (d.dharti_phone_owner_id or p.dharti_phone_owner_id)  # a shared phone is not a duplicate
+                or (d.dharti_phone_owner_id not in (p, p.dharti_phone_owner_id) and p.dharti_phone_owner_id != d))[:1]
             if dup:
                 raise ValidationError(_("This mobile number already belongs to farmer %s.", dup.name))
 
@@ -112,7 +118,28 @@ class ResPartner(models.Model):
         if not key:
             return self.browse()
         # only farmers: a staff or company number must never be mistaken for the caller's farmer record
-        return self.search([('dharti_phone_key', '=', key), ('is_farmer', '=', True)], order='id', limit=1)
+        found = self.search([('dharti_phone_key', '=', key), ('is_farmer', '=', True)], order='id')
+        return found.filtered(lambda f: not f.dharti_phone_owner_id)[:1] or found[:1]
+
+    def _dharti_person_on_phone(self, said_name):
+        """The farmer on this phone who has this name: the phone's owner, someone already sharing it, or a new
+        person sharing it. Names heard slightly differently ('Patidar' / 'Patidaar') count as the same person."""
+        import difflib
+        from .translit import to_latin, DEV
+        self.ensure_one()
+        owner = self.dharti_phone_owner_id or self
+        latin = (to_latin(said_name) if DEV.search(said_name) else said_name).strip().lower()
+        people = owner | self.search([('dharti_phone_owner_id', '=', owner.id)])
+        if owner.dharti_name_missing:
+            return owner
+        best = max(people, key=lambda q: difflib.SequenceMatcher(None, latin, (q.name or '').lower()).ratio())
+        if difflib.SequenceMatcher(None, latin, (best.name or '').lower()).ratio() >= 0.8:
+            return best
+        return self.create({'name': said_name, 'phone': owner.phone, 'is_farmer': True,
+                            'dharti_phone_owner_id': owner.id, 'dharti_lang': owner.dharti_lang,
+                            'dharti_phone_kind': owner.dharti_phone_kind,
+                            'dharti_village_id': owner.dharti_village_id.id,
+                            'dharti_demo': owner.dharti_demo})
 
     def action_dharti_call_now(self):
         """Phone the farmer through Twilio: Hindi prompt, they speak the request, it becomes a draft booking."""

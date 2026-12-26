@@ -24,6 +24,12 @@ class DhartiFarmerGroup(models.Model):
     discount_pct = fields.Float('Agreed discount %', tracking=True)
     member_ids = fields.One2many('res.partner', 'dharti_group_id')
 
+    def action_book_for_group(self):
+        self.ensure_one()
+        action = self.env['ir.actions.act_window']._for_xml_id('dharti_rental.action_group_booking')
+        action['context'] = {'default_group_id': self.id}
+        return action
+
     _discount_range = models.Constraint('CHECK (discount_pct >= 0 AND discount_pct < 100)',
                                         'Discount must be between 0 and 100.')
 

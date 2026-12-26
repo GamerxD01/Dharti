@@ -26,3 +26,9 @@ access_subsidy_mgr,subsidy mgr,model_dharti_subsidy_claim,group_dharti_manager,1
 access_breakdown_staff,breakdown staff,model_dharti_breakdown_wizard,group_dharti_staff,1,1,1,1
 access_fleet_mgr,fleet mgr,model_dharti_fleet_setup,group_dharti_manager,1,1,1,1
 access_fleet_line_mgr,fleet line mgr,model_dharti_fleet_setup_line,group_dharti_manager,1,1,1,1
+access_group_booking_staff,group booking staff,model_dharti_group_booking,group_dharti_staff,1,1,1,1
+access_group_booking_line_staff,group booking line staff,model_dharti_group_booking_line,group_dharti_staff,1,1,1,1
+access_spare_part_staff,spare part staff,model_dharti_spare_part,group_dharti_staff,1,1,1,0
+access_spare_part_mgr,spare part mgr,model_dharti_spare_part,group_dharti_manager,1,1,1,1
+access_spare_move_staff,spare move staff,model_dharti_spare_move,group_dharti_staff,1,1,1,0
+access_spare_move_mgr,spare move mgr,model_dharti_spare_move,group_dharti_manager,1,1,1,1

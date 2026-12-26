@@ -44,6 +44,7 @@
         <menuitem id="menu_schedule" name="Schedule" action="action_booking_calendar" sequence="2"/>
         <menuitem id="menu_all_bookings" name="All bookings" action="action_booking_all" sequence="3"/>
         <menuitem id="menu_inbox" name="Inbox" action="action_inbox" sequence="4"/>
+        <menuitem id="menu_group_booking" name="Book for a group" action="action_group_booking" sequence="5"/>
     </menuitem>
     <menuitem id="menu_people" name="Farmers" parent="menu_root" sequence="4">
         <menuitem id="menu_farmers" name="Farmers" action="action_farmer" sequence="1"/>
@@ -55,10 +56,12 @@
         <menuitem id="menu_loans" name="Tool loans" action="action_tool_loans" sequence="3"/>
         <menuitem id="menu_repairs" name="Repairs and services" action="action_maint_requests" sequence="4"/>
         <menuitem id="menu_diesel" name="Diesel log" action="action_diesel" sequence="5"/>
+        <menuitem id="menu_spares" name="Spare parts" action="action_spare_parts" sequence="6"/>
     </menuitem>
     <menuitem id="menu_money" name="Money" parent="menu_root" sequence="6">
         <menuitem id="menu_bills" name="Bills and dues" action="action_farmer_bills" sequence="1"/>
         <menuitem id="menu_subsidy" name="Subsidy claims" action="action_subsidy" sequence="2" groups="group_dharti_manager"/>
+        <menuitem id="menu_operator_pay" name="Operator pay" action="action_operator_pay" sequence="3" groups="group_dharti_manager"/>
     </menuitem>
     <menuitem id="menu_config" name="Setup" parent="menu_root" sequence="9" groups="group_dharti_manager">
         <menuitem id="menu_settings" name="Settings" action="action_dharti_settings" sequence="1" groups="base.group_system"/>

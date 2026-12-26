@@ -46,10 +46,10 @@ class OwnerBoard extends Component {
 
     <div class="dh-cols">
       <section class="dh-ledger">
-        <h2>Machines <small>income and running cost from job records and diesel fills</small></h2>
+        <h2>Machines <small>income and running cost from job records, diesel fills and loan EMIs</small></h2>
         <table class="dh-table">
           <thead><tr><th>Machine</th><th class="r">Jobs</th><th>Busy</th><th class="r">Income</th>
-            <th class="r">Diesel</th><th class="r">Operator</th><th class="r">Net</th></tr></thead>
+            <th class="r">Diesel</th><th class="r">Operator</th><th class="r">EMI</th><th class="r">Net</th></tr></thead>
           <tbody>
             <tr t-foreach="d.machines" t-as="m" t-key="m.id" t-on-click="() => this.openRecord('maintenance.equipment', m.id)">
               <td><div class="dh-strong"><t t-esc="m.name"/></div>
@@ -66,9 +66,10 @@ class OwnerBoard extends Component {
               <td class="r dh-num" t-esc="inr(m.income)"/>
               <td class="r dh-num" t-esc="inr(m.diesel)"/>
               <td class="r dh-num" t-esc="inr(m.operator)"/>
+              <td class="r dh-num" t-esc="inr(m.emi)"/>
               <td t-att-class="'r dh-num dh-strong ' + (m.net &lt; 0 ? 'bad' : '')" t-esc="inr(m.net)"/>
             </tr>
-            <tr t-if="!d.machines.length"><td colspan="7" class="dh-empty">No machines yet. Add them under Setup.</td></tr>
+             <tr t-if="!d.machines.length"><td colspan="8" class="dh-empty">No machines yet. Add them under Setup.</td></tr>
           </tbody>
         </table>
       </section>
@@ -83,6 +84,17 @@ class OwnerBoard extends Component {
               <td class="r dh-num dh-strong" t-esc="inr(v.owed)"/>
             </tr>
             <tr t-if="!d.villages.length"><td colspan="3" class="dh-empty">Nobody owes anything.</td></tr>
+          </tbody>
+        </table>
+        <h2 class="dh-gap">Loan EMIs, next 30 days <small t-if="d.emis.length"><t t-esc="inr(d.emis_total)"/></small></h2>
+        <table class="dh-table">
+          <tbody>
+            <tr t-foreach="d.emis" t-as="e" t-key="e.id" t-on-click="() => this.openRecord('maintenance.equipment', e.id)">
+              <td><div class="dh-strong" t-esc="e.name"/><small t-att-class="e.days &lt;= 7 ? 'warn' : ''">
+                <t t-if="e.days === 0">due today</t><t t-else="">in <t t-esc="e.days"/> days · <t t-esc="e.date"/></t></small></td>
+              <td class="r dh-num dh-strong" t-esc="inr(e.amount)"/>
+            </tr>
+            <tr t-if="!d.emis.length"><td colspan="2" class="dh-empty">No EMIs due. Add a machine's loan on its form.</td></tr>
           </tbody>
         </table>
       </section>
@@ -125,6 +137,8 @@ class OwnerBoard extends Component {
         add(a.to_bill, "jobs to bill", "warn", ["dharti_rental.action_booking_all", { search_default_to_bill: 1 }]);
         add(a.tools_late, "tools late", "warn", ["dharti_rental.action_tool_loans", { search_default_late: 1 }]);
         add(a.service_due.length, "service due", "warn", ["dharti_rental.action_machines", {}]);
+        add(a.parts_low, "spare parts to buy", "warn", ["dharti_rental.action_spare_parts", { search_default_low: 1 }]);
+        add(a.emi_week, "EMI(s) due this week", "warn", ["dharti_rental.action_machines", {}]);
         add(a.not_delivered, "messages not delivered", "warn", ["dharti_rental.action_inbox", { search_default_failed: 1 }]);
         add(a.in_field, "in the field now", "", ["dharti_rental.action_booking_all", { search_default_in_field: 1 }]);
         return out;
@@ -144,6 +158,10 @@ class OwnerBoard extends Component {
             `Billed ${inr(d.billed)} · Collected ${inr(d.collected)} · Owed ${inr(d.owed)}`,
             `${d.jobs} jobs, ${d.acres} acres`, "", "Machines (net):"];
         d.machines.forEach((m) => lines.push(`${m.name}: ${inr(m.net)} (busy ${m.busy_pct}%)`));
+        if (d.emis.length) {
+            lines.push("", `Loan EMIs next 30 days: ${inr(d.emis_total)}`);
+            d.emis.forEach((e) => lines.push(`${e.name}: ${inr(e.amount)} on ${e.date}`));
+        }
         if (d.villages.length) {
             lines.push("", "Owed by village:");
             d.villages.forEach((v) => lines.push(`${v.village}: ${inr(v.owed)}`));
@@ -163,8 +181,8 @@ class OwnerBoard extends Component {
     downloadCsv() {
         const d = this.state.data;
         const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
-        const rows = [["machine", "kind", "jobs", "busy_pct", "income", "diesel", "operator_pay", "net"]];
-        d.machines.forEach((m) => rows.push([m.name, m.kind, m.jobs, m.busy_pct, m.income, m.diesel, m.operator, m.net]));
+        const rows = [["machine", "kind", "jobs", "busy_pct", "income", "diesel", "operator_pay", "emi", "net"]];
+        d.machines.forEach((m) => rows.push([m.name, m.kind, m.jobs, m.busy_pct, m.income, m.diesel, m.operator, m.emi, m.net]));
         rows.push([], ["village", "farmers_owing", "owed"]);
         d.villages.forEach((v) => rows.push([v.village, v.farmers, v.owed]));
         const blob = new Blob([rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" });

@@ -10,6 +10,8 @@ class DhartiBreakdownWizard(models.TransientModel):
     what_happened = fields.Char(required=True)
     mechanic_id = fields.Many2one('hr.employee', domain=[('is_dharti_mechanic', '=', True)])
     reschedule = fields.Boolean('Move waiting jobs to another machine', default=True)
+    part_id = fields.Many2one('dharti.spare.part', 'Part needed')
+    part_qty = fields.Float('How many', default=1)
 
     def action_report(self):
         self.ensure_one()
@@ -19,6 +21,15 @@ class DhartiBreakdownWizard(models.TransientModel):
             'equipment_id': eq.id, 'maintenance_type': 'corrective', 'priority': '3',
             'schedule_date': fields.Datetime.now(), 'description': self.what_happened,
         })
+        if self.part_id:
+            if self.part_id.qty_on_hand >= self.part_qty:
+                self.env['dharti.spare.move'].create({'part_id': self.part_id.id, 'qty': -self.part_qty,
+                                                      'request_id': req.id, 'note': eq.name})
+                req.message_post(body=_("%(q)s × %(p)s taken from the store.", q=self.part_qty, p=self.part_id.name))
+            else:
+                req.message_post(body=_("%(p)s is NOT in the store (have %(h)s). Buy it before the repair can start.",
+                                        p=self.part_id.name, h=self.part_id.qty_on_hand))
+                req.priority = '3'
         eq.dharti_status = 'down'
         eq.message_post(body=_("Broken down: %s", self.what_happened))
         Msg = self.env['dharti.message']

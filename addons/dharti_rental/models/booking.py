@@ -154,7 +154,10 @@ class DhartiBooking(models.Model):
     invoice_id = fields.Many2one('account.move', readonly=True, copy=False)
     payment_state = fields.Selection(related='invoice_id.payment_state')
     pay_by = fields.Date('Farmer will pay by', help="e.g. after the crop is sold at the mandi")
-    operator_pay = fields.Float(compute='_compute_operator_pay', digits=(10, 2))
+    operator_hours = fields.Float('Operator hours', compute='_compute_operator_pay', store=True, digits=(8, 2))
+    operator_pay = fields.Float(compute='_compute_operator_pay', store=True, digits=(10, 2),
+                                help="Job hours × the operator's rate when the job was recorded; later rate changes do not rewrite it.")
+    operator_paid_on = fields.Date('Operator paid on', copy=False, tracking=True)
     follow_up_of_id = fields.Many2one('dharti.booking', 'Suggested after', readonly=True)
 
     _hour_meter_order = models.Constraint(
@@ -213,13 +216,22 @@ class DhartiBooking(models.Model):
             b.unit_price = round(price, 2)
             b.amount = round(qty * price, 2)
 
-    @api.depends('hour_meter_start', 'hour_meter_end', 'operator_id.dharti_hourly_rate', 'job_started_at', 'job_ended_at')
+    @api.depends('operator_id', 'job_started_at', 'job_ended_at')
     def _compute_operator_pay(self):
         for b in self:
             hours = 0.0
             if b.job_started_at and b.job_ended_at:
                 hours = (b.job_ended_at - b.job_started_at).total_seconds() / 3600.0
+            b.operator_hours = round(hours, 2)
             b.operator_pay = round(hours * (b.operator_id.dharti_hourly_rate or 0.0), 2)
+
+    def action_mark_operator_paid(self):
+        todo = self.filtered(lambda b: b.operator_pay and not b.operator_paid_on)
+        todo.write({'operator_paid_on': fields.Date.context_today(self)})
+        for op in todo.operator_id:
+            jobs = todo.filtered(lambda b: b.operator_id == op)
+            op.message_post(body=_("Paid ₹%(a)s for %(h)s job hours (%(n)s jobs).", a=round(sum(jobs.mapped('operator_pay')), 2),
+                                   h=round(sum(jobs.mapped('operator_hours')), 2), n=len(jobs)))
 
     def _estimate_hours(self):
         self.ensure_one()

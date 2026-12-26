@@ -94,6 +94,9 @@
         <field name="model">dharti.farmer.group</field>
         <field name="arch" type="xml">
             <form>
+                <header>
+                    <button name="action_book_for_group" type="object" string="Book for this group" class="btn-primary"/>
+                </header>
                 <sheet>
                     <div class="oe_title"><h1><field name="name" placeholder="e.g. Sarpanch group, Pipliya"/></h1></div>
                     <group>

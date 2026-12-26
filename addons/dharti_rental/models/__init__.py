@@ -12,3 +12,4 @@ from . import account_move
 from . import res_config_settings
 from . import board
 from . import preload
+from . import spare_part

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
@@ -20,6 +21,20 @@ class MaintenanceEquipment(models.Model):
     dharti_service_due = fields.Boolean(compute='_compute_service_due', store=True)
     dharti_cost_price = fields.Monetary('Purchase cost', currency_field='dharti_currency_id')
     dharti_currency_id = fields.Many2one(related='company_id.currency_id')
+    dharti_emi = fields.Monetary('Loan EMI per month', currency_field='dharti_currency_id', tracking=True)
+    dharti_emi_day = fields.Integer('EMI due on day', default=10, help="Day of the month the bank takes the EMI.")
+    dharti_loan_end = fields.Date('Loan ends')
+
+    def _dharti_next_emi(self, today):
+        """Next EMI date on or after today, or False when there is no running loan."""
+        self.ensure_one()
+        if not self.dharti_emi or (self.dharti_loan_end and self.dharti_loan_end < today):
+            return False
+        day = min(max(self.dharti_emi_day or 1, 1), 28)
+        due = today.replace(day=day)
+        if due < today:
+            due = (due.replace(day=1) + timedelta(days=32)).replace(day=day)
+        return due if not self.dharti_loan_end or due <= self.dharti_loan_end else False
     dharti_diesel_ids = fields.One2many('dharti.diesel', 'equipment_id')
     dharti_loan_ids = fields.One2many('dharti.tool.loan', 'equipment_id')
     dharti_current_loan_id = fields.Many2one('dharti.tool.loan', compute='_compute_current_loan')

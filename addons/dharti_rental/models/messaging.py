@@ -3,6 +3,7 @@ import threading
 import time
 import hashlib
 import hmac
+import re
 import logging
 from datetime import timedelta
 
@@ -107,6 +108,12 @@ def sms_segments(text):
     single, multi = (70, 67) if unicode_ else (160, 153)
     n = len(text or '')
     return 1 if n <= single else -(-n // multi)
+
+
+def _wa_param(text):
+    """Meta refuses template parameters with new lines, tabs or 4+ spaces in a row."""
+    flat = ' · '.join(line.strip() for line in (text or '').splitlines() if line.strip())
+    return re.sub(r'\s{2,}', ' ', flat.replace('\t', ' '))[:1000]
 
 
 def _wa_number(number):
@@ -273,7 +280,7 @@ class DhartiMessage(models.Model):
                 raise UserError(_("farmer has not messaged in 24 h and no approved template is set"))
             payload = {'messaging_product': 'whatsapp', 'to': to, 'type': 'template', 'template': {
                 'name': tpl, 'language': {'code': self._param('wa_template_lang', 'hi')},
-                'components': [{'type': 'body', 'parameters': [{'type': 'text', 'text': text[:1000]}]}]}}
+                'components': [{'type': 'body', 'parameters': [{'type': 'text', 'text': _wa_param(text)}]}]}}
         r = requests.post(url, json=payload, timeout=20,
                           headers={'Authorization': f"Bearer {self._param('wa_token')}"})
         if r.status_code >= 300:

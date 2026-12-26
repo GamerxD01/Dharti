@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_group_booking_form" model="ir.ui.view">
+        <field name="name">dharti.group.booking.form</field>
+        <field name="model">dharti.group.booking</field>
+        <field name="arch" type="xml">
+            <form string="Book for a group">
+                <p class="text-muted">One request per family, all at the group's agreed rate and the same place in the queue.</p>
+                <group>
+                    <group>
+                        <field name="group_id" options="{'no_create': True}"/>
+                        <field name="service_id" options="{'no_create': True}"/>
+                    </group>
+                    <group>
+                        <field name="needed_from"/>
+                        <field name="note"/>
+                    </group>
+                </group>
+                <field name="line_ids">
+                    <list editable="bottom" create="1">
+                        <field name="include" widget="boolean_toggle"/>
+                        <field name="farmer_id" options="{'no_create': True}"/>
+                        <field name="field_id" options="{'no_create': True}"/>
+                        <field name="area_acres" string="Acres"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_book" type="object" string="Make the bookings" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_group_booking" model="ir.actions.act_window">
+        <field name="name">Book for a group</field>
+        <field name="res_model">dharti.group.booking</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

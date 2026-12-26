@@ -223,4 +223,77 @@
             </form>
         </field>
     </record>
+
+    <!-- Operator pay sheet: job hours and pay per operator -->
+    <record id="view_operator_pay_list" model="ir.ui.view">
+        <field name="name">dharti.booking.operator.pay.list</field>
+        <field name="model">dharti.booking</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-muted="operator_paid_on">
+                <field name="job_started_at" string="Job day" widget="date"/>
+                <field name="operator_id"/>
+                <field name="name"/>
+                <field name="service_id"/>
+                <field name="farmer_id" optional="hide"/>
+                <field name="operator_hours" sum="Hours"/>
+                <field name="operator_pay" sum="Pay"/>
+                <field name="operator_paid_on"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_operator_pay_pivot" model="ir.ui.view">
+        <field name="name">dharti.booking.operator.pay.pivot</field>
+        <field name="model">dharti.booking</field>
+        <field name="arch" type="xml">
+            <pivot string="Operator pay">
+                <field name="operator_id" type="row"/>
+                <field name="job_started_at" interval="week" type="col"/>
+                <field name="operator_hours" type="measure"/>
+                <field name="operator_pay" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_operator_pay_search" model="ir.ui.view">
+        <field name="name">dharti.booking.operator.pay.search</field>
+        <field name="model">dharti.booking</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="operator_id"/>
+                <filter name="unpaid" string="Not paid yet" domain="[('operator_paid_on', '=', False)]"/>
+                <filter name="paid" string="Paid" domain="[('operator_paid_on', '!=', False)]"/>
+                <separator/>
+                <filter name="this_week" string="Job date" date="job_started_at"/>
+                <group>
+                    <filter name="by_operator" string="Operator" context="{'group_by': 'operator_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_operator_pay" model="ir.actions.act_window">
+        <field name="name">Operator pay</field>
+        <field name="res_model">dharti.booking</field>
+        <field name="view_mode">list,pivot</field>
+        <field name="domain">[('operator_id', '!=', False), ('job_ended_at', '!=', False)]</field>
+        <field name="context">{'search_default_unpaid': 1, 'search_default_by_operator': 1}</field>
+        <field name="search_view_id" ref="view_operator_pay_search"/>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_operator_pay_list')}),
+                                      (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_operator_pay_pivot')})]"/>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No finished jobs to pay for.</p>
+            <p>Pay is the job's hours times the operator's rate. Select jobs and use Actions → Mark operator paid.</p></field>
+    </record>
+
+    <record id="action_server_mark_operator_paid" model="ir.actions.server">
+        <field name="name">Mark operator paid</field>
+        <field name="model_id" ref="model_dharti_booking"/>
+        <field name="binding_model_id" ref="model_dharti_booking"/>
+        <field name="binding_view_types">list</field>
+        <field name="group_ids" eval="[(4, ref('group_dharti_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">records.action_mark_operator_paid()</field>
+    </record>
 </odoo>

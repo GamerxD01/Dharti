@@ -1,0 +1,95 @@
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
+
+from odoo.exceptions import UserError, ValidationError
+from odoo.tests import Form, TransactionCase, tagged
+
+from ..models.messaging import _wa_param
+
+
+@tagged('post_install', '-at_install', 'dharti')
+class TestExtras(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        env = cls.env
+        d = env['dharti.district'].create({'name': 'X district', 'bigha_in_acres': 0.4})
+        cls.village = env['dharti.village'].create({'name': 'Gulawat X', 'district_id': d.id})
+        cls.group = env['dharti.farmer.group'].create({'name': 'Sarpanch group X', 'discount_pct': 10})
+        cls.members = env['res.partner']
+        for i in range(3):
+            p = env['res.partner'].create({'name': f'Family {i}', 'phone': f'90000000{i}0', 'is_farmer': True,
+                                           'dharti_village_id': cls.village.id, 'dharti_group_id': cls.group.id})
+            if i < 2:
+                env['dharti.field'].create({'farmer_id': p.id, 'village_id': cls.village.id,
+                                            'entered_value': 5, 'entered_unit': 'bigha'})
+            cls.members |= p
+        cls.sent = patch.object(type(env['dharti.message']), '_send', return_value=False)
+        cls.sent.start(); cls.addClassCleanup(cls.sent.stop)
+
+    def test_group_booking(self):
+        svc = self.env.ref('dharti_rental.svc_seed_drill')
+        with self.assertRaises(UserError):  # family 2 has no field yet
+            f = Form(self.env['dharti.group.booking'].with_context(default_group_id=self.group.id))
+            f.service_id = svc
+            f.save().action_book()
+        f = Form(self.env['dharti.group.booking'].with_context(default_group_id=self.group.id))
+        f.service_id = svc
+        with f.line_ids.edit(2) as line:
+            line.include = False
+        action = f.save().action_book()
+        bookings = self.env['dharti.booking'].browse(action['domain'][0][2])
+        self.assertEqual(len(bookings), 2)
+        self.assertEqual(set(bookings.mapped('channel')), {'group'})
+        self.assertEqual(len(set(bookings.mapped('request_at'))), 1)  # same place in the queue
+        self.assertEqual(bookings.group_id, self.group)
+
+    def test_spare_parts(self):
+        part = self.env['dharti.spare.part'].create({'name': 'Harvester belt', 'min_qty': 2})
+        self.assertTrue(part.is_low)
+        self.env['dharti.spare.move'].create({'part_id': part.id, 'qty': 3})
+        self.assertEqual(part.qty_on_hand, 3)
+        self.assertFalse(part.is_low)
+        eq = self.env['maintenance.equipment'].create({'name': 'H9', 'is_dharti_machine': True,
+                                                      'dharti_kind_id': self.env.ref('dharti_rental.kind_harvester').id})
+        self.env['dharti.breakdown.wizard'].create({'equipment_id': eq.id, 'what_happened': 'Belt snapped',
+                                                    'part_id': part.id, 'part_qty': 2, 'reschedule': False}).action_report()
+        self.assertEqual(part.qty_on_hand, 1)
+        self.assertTrue(part.is_low)
+        with self.assertRaises(ValidationError):
+            self.env['dharti.spare.move'].create({'part_id': part.id, 'qty': -5})
+
+    def test_operator_pay_frozen(self):
+        op = self.env['hr.employee'].create({'name': 'Op X', 'is_dharti_operator': True, 'dharti_hourly_rate': 75})
+        field = self.members[0].dharti_field_ids
+        b = self.env['dharti.booking'].create({'farmer_id': self.members[0].id, 'field_id': field.id,
+                                               'service_id': self.env.ref('dharti_rental.svc_rotavator').id,
+                                               'operator_id': op.id})
+        start = datetime(2026, 6, 20, 1, 0)
+        b.write({'job_started_at': start, 'job_ended_at': start + timedelta(hours=2, minutes=30)})
+        self.assertEqual(b.operator_hours, 2.5)
+        self.assertEqual(b.operator_pay, 187.5)
+        op.dharti_hourly_rate = 100  # a raise later does not rewrite what was owed for this job
+        self.assertEqual(b.operator_pay, 187.5)
+        b.action_mark_operator_paid()
+        self.assertTrue(b.operator_paid_on)
+
+    def test_emi_due_date(self):
+        eq = self.env['maintenance.equipment'].create({'name': 'T9', 'is_dharti_machine': True, 'dharti_emi': 18000,
+                                                      'dharti_emi_day': 10, 'dharti_loan_end': date(2027, 3, 10),
+                                                      'dharti_kind_id': self.env.ref('dharti_rental.kind_tractor').id})
+        self.assertEqual(eq._dharti_next_emi(date(2026, 12, 26)), date(2027, 1, 10))
+        self.assertEqual(eq._dharti_next_emi(date(2027, 1, 10)), date(2027, 1, 10))
+        self.assertFalse(eq._dharti_next_emi(date(2027, 3, 11)))  # loan paid off
+        data = self.env['dharti.board'].owner_data('week')
+        row = next(r for r in data['machines'] if r['id'] == eq.id)
+        self.assertGreater(row['emi'], 0)
+        self.assertEqual(row['cost'], row['diesel'] + row['operator'] + row['emi'])
+
+    def test_whatsapp_template_param_is_one_line(self):
+        out = _wa_param("नमस्ते राम\n\nबुकिंग DH/1    पक्की\tकल 6 बजे")
+        self.assertNotIn('\n', out)
+        self.assertNotIn('\t', out)
+        self.assertNotIn('    ', out)
+        self.assertIn('DH/1', out)

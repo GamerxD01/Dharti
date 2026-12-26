@@ -23,6 +23,9 @@
                             <field name="dharti_registration" invisible="not is_dharti_machine or dharti_is_tool"/>
                             <field name="dharti_base_village_id" invisible="not is_dharti_machine"/>
                             <field name="dharti_cost_price" invisible="not is_dharti_machine"/>
+                            <field name="dharti_emi" invisible="not is_dharti_machine"/>
+                            <field name="dharti_emi_day" invisible="not is_dharti_machine or not dharti_emi"/>
+                            <field name="dharti_loan_end" invisible="not is_dharti_machine or not dharti_emi"/>
                             <field name="dharti_is_tool" invisible="1"/>
                         </group>
                         <group string="Engine hours" invisible="not is_dharti_machine or dharti_is_tool">
@@ -107,6 +110,8 @@
                     <field name="equipment_id" readonly="1"/>
                     <field name="what_happened" placeholder="e.g. Belt snapped mid-field"/>
                     <field name="mechanic_id"/>
+                    <field name="part_id" options="{'no_create': True}"/>
+                    <field name="part_qty" invisible="not part_id"/>
                     <field name="reschedule"/>
                 </group>
                 <footer>
@@ -115,5 +120,71 @@
                 </footer>
             </form>
         </field>
+    </record>
+
+    <record id="view_spare_part_list" model="ir.ui.view">
+        <field name="name">dharti.spare.part.list</field>
+        <field name="model">dharti.spare.part</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="is_low">
+                <field name="name"/>
+                <field name="kind_ids" widget="many2many_tags"/>
+                <field name="qty_on_hand"/>
+                <field name="min_qty"/>
+                <field name="unit_cost"/>
+                <field name="is_low" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_spare_part_form" model="ir.ui.view">
+        <field name="name">dharti.spare.part.form</field>
+        <field name="model">dharti.spare.part</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="e.g. Harvester main drive belt"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="kind_ids" widget="many2many_tags"/>
+                            <field name="unit_cost"/>
+                        </group>
+                        <group>
+                            <field name="qty_on_hand"/>
+                            <field name="min_qty"/>
+                            <field name="is_low"/>
+                        </group>
+                    </group>
+                    <field name="move_ids">
+                        <list editable="top">
+                            <field name="date"/>
+                            <field name="qty"/>
+                            <field name="request_id"/>
+                            <field name="note"/>
+                        </list>
+                    </field>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_spare_part_search" model="ir.ui.view">
+        <field name="name">dharti.spare.part.search</field>
+        <field name="model">dharti.spare.part</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <filter name="low" string="Buy before the season" domain="[('is_low', '=', True)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_spare_parts" model="ir.actions.act_window">
+        <field name="name">Spare parts</field>
+        <field name="res_model">dharti.spare.part</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Add the parts you keep in the store.</p>
+            <p>Each part's stock is the sum of what was bought and what was fitted to a machine.</p></field>
     </record>
 </odoo>

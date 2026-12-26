@@ -49,6 +49,7 @@ class DhartiBoard(models.AbstractModel):
         machines = self.env['maintenance.equipment'].search([('is_dharti_machine', '=', True), ('dharti_is_tool', '=', False)])
         per = {m.id: {'id': m.id, 'name': m.name, 'kind': m.dharti_kind_id.name, 'status': m.dharti_status,
                       'income': 0.0, 'diesel': 0.0, 'operator': 0.0, 'hours': 0.0, 'jobs': 0,
+                      'emi': round(m.dharti_emi * days / 30.44, 2) if m.dharti_emi else 0.0,
                       'service_due': m.dharti_service_due, 'to_service': round(m.dharti_hours_to_service, 1),
                       'has_interval': bool(m.dharti_service_interval)}
                for m in machines}
@@ -66,7 +67,7 @@ class DhartiBoard(models.AbstractModel):
                 per[d.equipment_id.id]['diesel'] += d.amount
         rows = []
         for r in per.values():
-            r['cost'] = r['diesel'] + r['operator']
+            r['cost'] = r['diesel'] + r['operator'] + r['emi']
             r['net'] = r['income'] - r['cost']
             r['busy_pct'] = round(min(r['hours'] / (WORK_HOURS_PER_DAY * days) * 100, 100), 0)
             rows.append(r)
@@ -80,6 +81,15 @@ class DhartiBoard(models.AbstractModel):
         villages = sorted(({'village': k, 'owed': round(v['owed'], 2), 'farmers': len(v['farmers'])}
                            for k, v in by_village.items()), key=lambda x: -x['owed'])
 
+        today = datetime.now(IST).date()
+        emis = []
+        for m in machines.filtered('dharti_emi'):
+            due = m._dharti_next_emi(today)
+            if due and (due - today).days <= 30:
+                emis.append({'id': m.id, 'name': m.name, 'date': due.isoformat(), 'days': (due - today).days,
+                             'amount': m.dharti_emi})
+        emis.sort(key=lambda e: e['date'])
+
         msgs = self.env['dharti.message']
         return {
             'period': period, 'start': start.isoformat(), 'end': (end - timedelta(days=1)).isoformat(),
@@ -91,12 +101,16 @@ class DhartiBoard(models.AbstractModel):
             'acres': round(sum(j.area_done_acres for j in jobs), 2),
             'machines': rows,
             'villages': villages,
+            'emis': emis,
+            'emis_total': round(sum(e['amount'] for e in emis), 2),
             'attention': {
                 'queue': Booking.search_count([('state', '=', 'request')]),
                 'in_field': Booking.search_count([('state', '=', 'in_progress')]),
                 'to_bill': Booking.search_count([('state', '=', 'done')]),
                 'down': machines.filtered(lambda m: m.dharti_status == 'down').mapped('name'),
                 'service_due': machines.filtered('dharti_service_due').mapped('name'),
+                'emi_week': len([e for e in emis if e['days'] <= 7]),
+                'parts_low': self.env['dharti.spare.part'].search_count([('is_low', '=', True)]),
                 'tools_late': self.env['dharti.tool.loan'].search_count([('is_late', '=', True)]),
                 'needs_staff': msgs.search_count([('state', '=', 'needs_staff')]),
                 'not_delivered': msgs.search_count([('direction', '=', 'out'), ('state', 'in', ('failed', 'no_channel'))]),

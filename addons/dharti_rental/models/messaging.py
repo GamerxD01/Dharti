@@ -125,6 +125,24 @@ SMS_TEMPLATES = {'received': 'धरती: {ref} दर्ज। {service}, {ac
     'tools_held': 'धरती: आपके पास: {tools}',
     'missed_call': 'धरती: मिस्ड कॉल मिला, जल्द कॉल करेंगे। या लिखें: मशीन बीघा गाँव दिन'}
 
+# Spoken by phone (Twilio text-to-speech, Hindi) for the two moments a farmer most wants to hear:
+# the request is in the queue, and the machine is booked.
+CALL_TEMPLATES = {
+    'received': "नमस्ते {farmer} जी। धरती एग्री रेंटल्स से बोल रहे हैं। आपकी {service} की मांग दर्ज हो गई है, "
+                "{acres} एकड़, {village}। कतार में आपका नंबर {pos} है। मशीन का समय तय होते ही हम फिर से कॉल करेंगे। धन्यवाद।",
+    'scheduled': "नमस्ते {farmer} जी। धरती एग्री रेंटल्स से बोल रहे हैं। आपकी {service} बुक हो गई है। "
+                 "मशीन {spoken_date} को {spoken_time} आपके खेत पर पहुँचेगी। ऑपरेटर {operator} होंगे। धन्यवाद।",
+}
+MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर']
+
+
+def _spoken_time(dt):
+    h, m = dt.hour, dt.minute
+    part = 'सुबह' if h < 12 else ('दोपहर' if h < 16 else ('शाम' if h < 20 else 'रात'))
+    h12 = h % 12 or 12
+    return f"{part} {h12} बजे" if not m else f"{part} {h12} बजकर {m} मिनट पर"
+
+
 # Commands any phone can send by SMS
 for _k in ('help', 'dues', 'no_dues', 'next_job', 'no_job', 'tools_held', 'missed_call'):
     TEMPLATES.setdefault(_k, {'hi': SMS_TEMPLATES[_k]})
@@ -223,14 +241,16 @@ class DhartiMessage(models.Model):
     @api.model
     def _render(self, partner, key, booking=None, extra=None, channel='whatsapp'):
         lang = partner.dharti_lang or 'hi'
-        if channel == 'sms' and lang == 'hi' and key in SMS_TEMPLATES:
+        if channel == 'call' and key in CALL_TEMPLATES:
+            tpl = CALL_TEMPLATES[key]
+        elif channel == 'sms' and lang == 'hi' and key in SMS_TEMPLATES:
             tpl = SMS_TEMPLATES[key]
         else:
             tpl = TEMPLATES[key].get(lang) or TEMPLATES[key]['hi']
         vals = {'farmer': partner.name or '', 'ref': '', 'service': '', 'field': '', 'date': '', 'time': '',
                 'operator': '', 'pos': '', 'village': '', 'rain': '', 'qty': '', 'unit': '', 'amount': '',
                 'upi': self.env.company.l10n_in_upi_id or '-', 'pending': '-', 'tools': '-', 'invoice': '',
-                'acres': '', 'needed': '', 'heard': ''}
+                'acres': '', 'needed': '', 'heard': '', 'spoken_date': '', 'spoken_time': ''}
         if booking:
             from .booking import to_ist
             svc = booking.service_id
@@ -249,6 +269,8 @@ class DhartiMessage(models.Model):
                 local = to_ist(booking.start_dt)
                 vals['date'] = local.strftime('%d-%m-%Y')
                 vals['time'] = local.strftime('%I:%M %p')
+                vals['spoken_date'] = f"{local.day} {MONTHS_HI[local.month - 1]}"
+                vals['spoken_time'] = _spoken_time(local)
         vals.update(extra or {})
         return tpl.format(**vals)
 
@@ -269,6 +291,12 @@ class DhartiMessage(models.Model):
     def _send_template(self, partner, key, booking=None, extra=None):
         if not partner or not partner.phone:
             return False
+        if key in CALL_TEMPLATES and self._confirm_calls_ready():
+            spoken = self._render(partner, key, booking=booking, extra=extra, channel='call')
+            sms_text = self._render(partner, key, booking=booking, extra=extra, channel='sms')
+            msg = self._confirm_call(partner, spoken, sms_text, booking)
+            if msg:
+                return msg  # an unanswered call is followed by the SMS (status callback)
         channel = self._channel_for(partner)
         wa_text = self._render(partner, key, booking=booking, extra=extra, channel='whatsapp')
         sms_text = self._render(partner, key, booking=booking, extra=extra, channel='sms')
@@ -531,6 +559,59 @@ class DhartiMessage(models.Model):
         except Exception as e:
             self.write({'state': 'failed', 'error': str(e)[:1000]})
             return False
+
+    @api.model
+    def _confirm_calls_ready(self):
+        return bool(self._param('confirm_calls') == 'True' and self._param('voice_account_sid')
+                    and self._param('voice_auth_token') and self._param('confirm_call_from'))
+
+    @api.model
+    def _confirm_call(self, partner, spoken, sms_text, booking=None):
+        """Phone the farmer and read the message in Hindi (said twice). Returns the logged call, or False
+        if Twilio would not place it, so the caller sends SMS instead."""
+        from xml.sax.saxutils import escape
+        voice = self._param('confirm_call_voice')
+        attrs = f' language="hi-IN"' + (f' voice="{escape(voice)}"' if voice else '')
+        twiml = (f'<Response><Pause length="1"/><Say{attrs}>{escape(spoken)}</Say><Pause length="1"/>'
+                 f'<Say{attrs}>फिर से सुनिए। {escape(spoken)}</Say></Response>')
+        msg = self.sudo().create({'direction': 'out', 'channel': 'voice', 'kind': 'call', 'phone': partner.phone,
+                                  'partner_id': partner.id, 'body': spoken, 'sms_fallback_text': sms_text,
+                                  'booking_id': booking.id if booking else False, 'state': 'new'})
+        sid = self._param('voice_account_sid')
+        data = {'To': '+' + _wa_number(partner.phone), 'From': self._param('confirm_call_from'), 'Twiml': twiml}
+        public, token = self._param('public_url').rstrip('/'), self._param('hook_token')
+        if public and token:
+            data.update({'StatusCallback': f"{public}/dharti/hook/twilio/confirm-call?token={token}",
+                         'StatusCallbackEvent': 'completed'})
+        try:
+            r = requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json", timeout=20,
+                              auth=(sid, self._param('voice_auth_token')), data=data)
+            if r.status_code >= 300:
+                raise UserError(r.text[:500])
+            msg.write({'state': 'sent', 'external_id': r.json().get('sid')})
+            return msg
+        except Exception as e:
+            msg.write({'state': 'failed', 'error': f"Call: {e}"[:1000]})
+            return False
+
+    def _confirm_call_ended(self, status):
+        """Twilio's final status for a confirmation call. Not picked up: send the same message by SMS."""
+        self.ensure_one()
+        if status == 'completed':
+            self.state = 'sent'
+            return
+        vals = {'state': 'failed', 'error': f"Call {status}; sent by SMS instead"}
+        if not self.fallback_id and self._sms_ready():
+            body = self.sms_fallback_text or self.body
+            sms = self.sudo().create({'direction': 'out', 'channel': 'sms', 'phone': self.phone,
+                                      'partner_id': self.partner_id.id, 'booking_id': self.booking_id.id,
+                                      'body': body, 'sms_parts': sms_segments(body), 'state': 'new'})
+            try:
+                sms._sms_send(body)
+            except Exception as e:
+                sms.write({'state': 'failed', 'error': f"SMS: {e}"[:500]})
+            vals['fallback_id'] = sms.id
+        self.write(vals)
 
     def _twilio_place_call(self):
         self.ensure_one()

@@ -19,6 +19,13 @@ class ResConfigSettings(models.TransientModel):
                                           'WhatsApp through', config_parameter='dharti.wa_provider', default='meta')
     dharti_twilio_wa_from = fields.Char('Twilio WhatsApp number', config_parameter='dharti.twilio_wa_from',
                                         help="The sender on Twilio's 'Try out WhatsApp' page, e.g. +17372212163.")
+    dharti_confirm_calls = fields.Boolean('Confirm bookings by phone call', config_parameter='dharti.confirm_calls',
+                                          help="Calls the farmer in Hindi when a request is queued and when the machine "
+                                               "is booked. If the call is not picked up, the same message goes by SMS.")
+    dharti_confirm_call_from = fields.Char('Call from (Twilio number)', config_parameter='dharti.confirm_call_from',
+                                           help="A number you bought in Twilio, e.g. +1 415 555 0100.")
+    dharti_confirm_call_voice = fields.Char('Hindi voice', config_parameter='dharti.confirm_call_voice',
+                                            help="Optional, e.g. Google.hi-IN-Standard-A. Empty uses your Twilio account's Hindi voice.")
     dharti_wa_waba_id = fields.Char('WhatsApp business account ID', config_parameter='dharti.wa_waba_id',
                                     help="'Messaging account ID' on Meta's API Setup page.")
     dharti_wa_version = fields.Char('Graph API version', config_parameter='dharti.wa_version', default='v21.0')
@@ -93,6 +100,21 @@ class ResConfigSettings(models.TransientModel):
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
                 'params': {'title': _("WhatsApp connected"), 'type': 'success', 'sticky': True,
                            'message': _("Messages to this WhatsApp number now go to: %s. Send a WhatsApp message to test.", names)}}
+
+    def action_dharti_test_call(self):
+        self.execute()
+        phone = self.env['ir.config_parameter'].sudo().get_param('dharti.test_phone')
+        if not phone:
+            raise UserError(_("Enter a test phone number first."))
+        Msg = self.env['dharti.message'].sudo()
+        target = self.env['res.partner'].new({'name': 'Test', 'phone': phone, 'dharti_lang': 'hi'})
+        call = Msg._confirm_call(target, "नमस्ते। धरती एग्री रेंटल्स से यह जाँच कॉल है। आपकी बुकिंग की खबर इसी तरह मिलेगी। धन्यवाद।",
+                                 "धरती: जाँच कॉल नहीं उठी।")
+        last = Msg.search([('channel', '=', 'voice'), ('direction', '=', 'out')], order='id desc', limit=1)
+        ok = bool(call)
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'title': _("Test call"), 'type': 'success' if ok else 'danger', 'sticky': not ok,
+                           'message': _("Calling %s now.", phone) if ok else _("Not placed: %s", last.error or '?')}}
 
     def action_dharti_test_sms(self):
         return self._dharti_test_send('sms')

@@ -204,6 +204,17 @@ class DhartiWebhooks(http.Controller):
             out.state = 'sent'
         return Response('ok', status=200)
 
+    @http.route('/dharti/hook/twilio/confirm-call', type='http', auth='public', methods=['POST'], csrf=False)
+    def twilio_confirm_call(self, **kw):
+        """Final status of a confirmation call: completed, or busy / no-answer / failed / canceled."""
+        if not self._voice_ok(kw):
+            return Response('forbidden', status=403)
+        call = request.env['dharti.message'].sudo().search(
+            [('channel', '=', 'voice'), ('external_id', '=', kw.get('CallSid'))], limit=1)
+        if call:
+            call._confirm_call_ended(kw.get('CallStatus'))
+        return Response('ok', status=200)
+
     # ------------------------------------------------------------------ Exotel (Indian ExoPhone)
     @http.route('/dharti/hook/exotel/recorded', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
     def exotel_recorded(self, **kw):

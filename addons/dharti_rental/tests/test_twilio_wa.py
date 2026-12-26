@@ -73,3 +73,48 @@ class TestTwilioWhatsApp(HttpCase):
         out.invalidate_recordset()
         self.assertEqual(out.state, 'failed')
         self.assertEqual(out.fallback_id.channel, 'sms')
+
+    def test_confirmation_call_then_sms_if_unanswered(self):
+        P = self.env['ir.config_parameter'].sudo()
+        P.set_param('dharti.confirm_calls', 'True')
+        P.set_param('dharti.confirm_call_from', '+14155550100')
+        P.set_param('dharti.public_url', self.base_url())
+        Msg = self.env['dharti.message']
+        farmer = self.env['res.partner'].create({'name': 'Mohan', 'phone': '9888811111', 'is_farmer': True})
+        calls = []
+
+        class R:
+            status_code = 201
+            def json(self): return {'sid': 'CAconfirm1'}
+
+        def fake_post(url, timeout=None, auth=None, data=None, **kw):
+            calls.append(data)
+            return R()
+        with patch.object(requests, 'post', fake_post):
+            call = Msg._send_template(farmer, 'received', extra={'service': 'सीड ड्रिल', 'pos': 3,
+                                                                  'acres': '3.2', 'village': 'Gulawat'})
+        self.assertEqual(call.channel, 'voice')
+        self.assertEqual(calls[0]['To'], '+919888811111')
+        self.assertEqual(calls[0]['From'], '+14155550100')
+        self.assertIn('language="hi-IN"', calls[0]['Twiml'])
+        self.assertIn('कतार में आपका नंबर 3', calls[0]['Twiml'])
+        self.assertIn('confirm-call', calls[0]['StatusCallback'])
+
+        # not picked up: Twilio reports no-answer, the same news goes by SMS
+        sms_sent = []
+        with patch.object(type(Msg), '_sms_ready', return_value=True), \
+                patch.object(type(Msg), '_sms_send', lambda self, t: (sms_sent.append(t), self.write({'state': 'sent'}))):
+            url = f"{self.base_url()}/dharti/hook/twilio/confirm-call?token=hk"
+            params = {'CallSid': 'CAconfirm1', 'CallStatus': 'no-answer'}
+            r = self.url_open(url, data=params, headers={'X-Twilio-Signature': twilio_sign('tw-secret', url, params)})
+        self.assertEqual(r.status_code, 200)
+        call.invalidate_recordset()
+        self.assertEqual(call.state, 'failed')
+        self.assertEqual(call.fallback_id.channel, 'sms')
+        self.assertTrue(sms_sent and 'दर्ज' in sms_sent[0])
+
+    def test_spoken_time(self):
+        from datetime import datetime
+        from ..models.messaging import _spoken_time
+        self.assertEqual(_spoken_time(datetime(2026, 12, 27, 6, 0)), 'सुबह 6 बजे')
+        self.assertEqual(_spoken_time(datetime(2026, 12, 27, 14, 30)), 'दोपहर 2 बजकर 30 मिनट पर')

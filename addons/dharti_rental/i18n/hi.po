@@ -25,13 +25,13 @@ msgid "Add a district and how many acres one local bigha is."
 msgstr "ज़िला जोड़ें और लिखें कि यहाँ एक बीघा कितने एकड़ का है।"
 
 #. module: dharti_rental
+#: model:ir.ui.menu,name:dharti_rental.menu_fleet_setup
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_fleet_setup
 msgid "Add machines"
 msgstr "मशीनें जोड़ें"
 
 #. module: dharti_rental
 #: model:ir.actions.act_window,name:dharti_rental.action_fleet_setup
-#: model:ir.ui.menu,name:dharti_rental.menu_fleet_setup
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_fleet_setup
 msgid "Add machines in bulk"
 msgstr "एक साथ कई मशीनें जोड़ें"
@@ -46,6 +46,11 @@ msgstr "स्टोर में रखे पुर्ज़े जोड़�
 #: model:ir.ui.menu,name:dharti_rental.menu_all_bookings
 msgid "All bookings"
 msgstr "सभी बुकिंग"
+
+#. module: dharti_rental
+#: model:ir.ui.menu,name:dharti_rental.menu_machines_simple
+msgid "All machines"
+msgstr "सभी मशीनें"
 
 #. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__allocation_ids
@@ -112,6 +117,11 @@ msgid "Bigha"
 msgstr "बीघा"
 
 #. module: dharti_rental
+#: model:ir.ui.menu,name:dharti_rental.menu_districts
+msgid "Bigha size"
+msgstr "बीघा का माप"
+
+#. module: dharti_rental
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_form
 msgid "Bill from this record"
 msgstr "इसी से बिल बनाएँ"
@@ -169,17 +179,12 @@ msgid "Broken down"
 msgstr "खराब"
 
 #. module: dharti_rental
-#: model:ir.ui.menu,name:dharti_rental.menu_today
-msgid "Business numbers"
-msgstr "धंधे का हिसाब"
-
-#. module: dharti_rental
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_spare_part_search
 msgid "Buy before the season"
 msgstr "सीज़न से पहले खरीदें"
 
 #. module: dharti_rental
-#: model:ir.ui.menu,name:dharti_rental.menu_schedule
+#: model:ir.actions.act_window,name:dharti_rental.action_booking_calendar
 msgid "Calendar"
 msgstr "कैलेंडर"
 
@@ -308,6 +313,7 @@ msgid "Damaged"
 msgstr "टूटा हुआ"
 
 #. module: dharti_rental
+#: model:ir.actions.client,name:dharti_rental.action_dispatch_board
 #: model:ir.ui.menu,name:dharti_rental.menu_board
 msgid "Day plan"
 msgstr "दिन का प्लान"
@@ -361,11 +367,6 @@ msgid "District"
 msgstr "ज़िला"
 
 #. module: dharti_rental
-#: model:ir.ui.menu,name:dharti_rental.menu_districts
-msgid "Districts and bigha"
-msgstr "ज़िले और बीघा"
-
-#. module: dharti_rental
 #: model:ir.actions.act_window,name:dharti_rental.action_district
 msgid "Districts and bigha size"
 msgstr "ज़िले और बीघा का माप"
@@ -397,6 +398,11 @@ msgid ""
 "machine."
 msgstr ""
 "हर पुर्ज़े का स्टॉक = जितने खरीदे उनमें से जितने मशीन में लगे, उन्हें घटाकर।"
+
+#. module: dharti_rental
+#: model:ir.ui.menu,name:dharti_rental.menu_today
+msgid "Earnings report"
+msgstr "कमाई का हिसाब"
 
 #. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__end_dt
@@ -454,6 +460,7 @@ msgstr "किसान समूह"
 
 #. module: dharti_rental
 #: model:ir.actions.act_window,name:dharti_rental.action_farmer_group
+#: model:ir.ui.menu,name:dharti_rental.menu_groups
 msgid "Farmer groups"
 msgstr "किसान समूह"
 
@@ -523,11 +530,6 @@ msgstr "समूह"
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_booking__channel__group
 msgid "Group booking"
 msgstr "समूह बुकिंग"
-
-#. module: dharti_rental
-#: model:ir.ui.menu,name:dharti_rental.menu_groups
-msgid "Groups"
-msgstr "समूह"
 
 #. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_message__state__done
@@ -676,29 +678,18 @@ msgid "Machine"
 msgstr "मशीन"
 
 #. module: dharti_rental
-#: model:ir.actions.client,name:dharti_rental.action_dispatch_board
-msgid "Machine board"
-msgstr "मशीन बोर्ड"
-
-#. module: dharti_rental
-#: model:ir.ui.menu,name:dharti_rental.menu_machines
-msgid "Machine records"
-msgstr "मशीन की पूरी जानकारी"
+#: model:ir.actions.act_window,name:dharti_rental.action_machines
+msgid "Machine and tool records"
+msgstr "मशीन और औज़ार की पूरी जानकारी"
 
 #. module: dharti_rental
 #. odoo-python
 #: code:addons/dharti_rental/wizard/fleet_setup.py:0
-#: model:ir.actions.act_window,name:dharti_rental.action_machines
 #: model:ir.actions.client,name:dharti_rental.action_machines_simple
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__equipment_ids
 #: model:ir.ui.menu,name:dharti_rental.menu_fleet
 msgid "Machines"
 msgstr "मशीनें"
-
-#. module: dharti_rental
-#: model:ir.ui.menu,name:dharti_rental.menu_machines_simple
-msgid "Machines and tools"
-msgstr "मशीनें और औज़ार"
 
 #. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_field__crop__maize
@@ -733,13 +724,9 @@ msgstr "संदेश की भाषा"
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_subsidy_claim__message_ids
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_tool_loan__message_ids
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_village__message_ids
+#: model:ir.ui.menu,name:dharti_rental.menu_inbox
 msgid "Messages"
 msgstr "संदेश"
-
-#. module: dharti_rental
-#: model:ir.ui.menu,name:dharti_rental.menu_inbox
-msgid "Messages from farmers"
-msgstr "किसानों के संदेश"
 
 #. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_booking__channel__missed_call
@@ -888,6 +875,12 @@ msgid "Operator pay"
 msgstr "ड्राइवर का पैसा"
 
 #. module: dharti_rental
+#: model:ir.actions.act_window,name:dharti_rental.action_operators
+#: model:ir.ui.menu,name:dharti_rental.menu_operators
+msgid "Operators"
+msgstr "ड्राइवर"
+
+#. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_field__crop__other
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_message__kind__other
 msgid "Other"
@@ -1024,11 +1017,6 @@ msgid "Purchase cost"
 msgstr "खरीद की कीमत"
 
 #. module: dharti_rental
-#: model:ir.actions.act_window,name:dharti_rental.action_booking_queue
-msgid "Queue"
-msgstr "लाइन"
-
-#. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__queue_position
 msgid "Queue Position"
 msgstr "लाइन में नंबर"
@@ -1042,6 +1030,11 @@ msgstr "लाइन में नंबर"
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_village__season_rain_mm
 msgid "Rain this season (mm)"
 msgstr "इस सीज़न की बारिश (मिमी)"
+
+#. module: dharti_rental
+#: model:ir.ui.menu,name:dharti_rental.menu_services
+msgid "Rates"
+msgstr "रेट"
 
 #. module: dharti_rental
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_message_form
@@ -1157,11 +1150,6 @@ msgid "Sanctioned"
 msgstr "मंज़ूर"
 
 #. module: dharti_rental
-#: model:ir.actions.act_window,name:dharti_rental.action_booking_calendar
-msgid "Schedule"
-msgstr "तारीख दें"
-
-#. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_booking__state__scheduled
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_search
 msgid "Scheduled"
@@ -1223,7 +1211,6 @@ msgstr "हर कितने इंजन घंटे में सर्व�
 
 #. module: dharti_rental
 #: model:ir.actions.act_window,name:dharti_rental.action_services
-#: model:ir.ui.menu,name:dharti_rental.menu_services
 msgid "Services and rates"
 msgstr "सेवाएँ और रेट"
 
@@ -1309,8 +1296,12 @@ msgid "Stuck / idle minutes"
 msgstr "रुकने के मिनट"
 
 #. module: dharti_rental
-#: model:ir.actions.act_window,name:dharti_rental.action_subsidy
 #: model:ir.ui.menu,name:dharti_rental.menu_subsidy
+msgid "Subsidy"
+msgstr "सब्सिडी"
+
+#. module: dharti_rental
+#: model:ir.actions.act_window,name:dharti_rental.action_subsidy
 msgid "Subsidy claims"
 msgstr "सब्सिडी दावे"
 
@@ -1346,24 +1337,15 @@ msgid "Tool"
 msgstr "औज़ार"
 
 #. module: dharti_rental
-#: model:ir.actions.act_window,name:dharti_rental.action_tool_loans
-msgid "Tool loans"
-msgstr "औज़ार उधार"
-
-#. module: dharti_rental
-#: model:ir.ui.menu,name:dharti_rental.menu_tools
-msgid "Tool records"
-msgstr "औज़ार की पूरी जानकारी"
-
-#. module: dharti_rental
 #: model:ir.actions.act_window,name:dharti_rental.action_tools
 msgid "Tools"
 msgstr "औज़ार"
 
 #. module: dharti_rental
+#: model:ir.actions.act_window,name:dharti_rental.action_tool_loans
 #: model:ir.ui.menu,name:dharti_rental.menu_loans
-msgid "Tools with farmers"
-msgstr "किसानों के पास औज़ार"
+msgid "Tools given out"
+msgstr "दिए गए औज़ार"
 
 #. module: dharti_rental
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_list
@@ -1431,14 +1413,15 @@ msgid "Voice note text"
 msgstr "आवाज़ संदेश में क्या कहा"
 
 #. module: dharti_rental
+#: model:ir.actions.act_window,name:dharti_rental.action_booking_queue
+#: model:ir.ui.menu,name:dharti_rental.menu_queue
+msgid "Waiting list"
+msgstr "इंतज़ार सूची"
+
+#. module: dharti_rental
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_list
 msgid "Waiting rain"
 msgstr "बारिश का इंतज़ार"
-
-#. module: dharti_rental
-#: model:ir.ui.menu,name:dharti_rental.menu_queue
-msgid "Waiting requests"
-msgstr "इंतज़ार में माँगें"
 
 #. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_booking__channel__walk_in

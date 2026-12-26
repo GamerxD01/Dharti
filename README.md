@@ -104,7 +104,7 @@ without DLT registration, so test delivery first; for real use, a dedicated SIM 
    - **Districts and bigha**: add your district and how many acres one local bigha is.
    - **Villages**: add villages with latitude/longitude (needed for rain and drive time).
    - **Add machines in bulk**: e.g. 8 tractors, 5 seed drills, 2 combines, 2 straw reapers, and your rotavators.
-   - **Services and rates**: set *Planning: hours per acre* for each service, and the straw reaper rate.
+   - **Rates**: set *Planning: hours per acre* for each service, and the straw reaper rate.
 6. Employees: add each operator, tick **Machine operator**, set pay per hour, and link a user with the
    **Dharti Rentals / Operator** role. Operators open `http://<laptop-ip>:8069/dharti/app` on their phone
    and can add it to the home screen.
@@ -195,10 +195,10 @@ service done, call a farmer who has not returned a tool, and the loan payments d
 
 **Machines** shows every machine and tool as a card: ready, in a field (with whom, till when), broken,
 or service due, with the button for what to do next. The full Odoo records are still under
-Machines → Machine records.
+Machines → All machines → Full records.
 
 The **English | हिंदी** switch in the top bar changes the whole app for that user (menus, lists, forms,
-the Home and Machines pages, machine names). Hindi is switched on when the module is installed.
+the Home and Machines → All machiness, machine names). Hindi is switched on when the module is installed.
 
 ## Show it to judges: the live page
 

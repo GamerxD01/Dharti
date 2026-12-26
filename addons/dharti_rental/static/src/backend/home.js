@@ -31,7 +31,7 @@ const WORDS = {
         to_service: (h) => `service in ${h} h`, broke: "Broke down", none: "Nothing here.",
         noname_title: "Farmers without a name", noname_line: "Booked by phone or SMS without saying a name. Call and ask.",
         noname_ph: "Farmer's name", save: "Save",
-        till: (t) => `till ${t}`, kind: "Kind", all_kinds: "All kinds", find: "Find",
+        records: "Full records / add a machine", till: (t) => `till ${t}`, kind: "Kind", all_kinds: "All kinds", find: "Find",
         find_ph: "Machine name, farmer or village", more_msgs: (n) => `${n} more messages`,
         ch: { whatsapp: "WhatsApp", sms: "SMS", voice: "Phone call", missed_call: "Missed call" },
     },
@@ -60,7 +60,7 @@ const WORDS = {
         to_service: (h) => `${h} घंटे में सर्विस`, broke: "खराब हुई", none: "यहाँ कुछ नहीं।",
         noname_title: "बिना नाम के किसान", noname_line: "फ़ोन या SMS से बुक किया, नाम नहीं बताया। फ़ोन करके पूछें।",
         noname_ph: "किसान का नाम", save: "सेव करें",
-        till: (t) => `${t} तक`, kind: "किस्म", all_kinds: "सभी किस्में", find: "खोजें",
+        records: "पूरी जानकारी / नई मशीन", till: (t) => `${t} तक`, kind: "किस्म", all_kinds: "सभी किस्में", find: "खोजें",
         find_ph: "मशीन का नाम, किसान या गाँव", more_msgs: (n) => `${n} और संदेश`,
         ch: { whatsapp: "WhatsApp", sms: "SMS", voice: "फ़ोन कॉल", missed_call: "मिस्ड कॉल" },
     },
@@ -341,6 +341,7 @@ class MachinesSimple extends Component {
       <h1 t-esc="w.machines"/>
     </div>
     <div class="dh-head-right">
+      <button class="dh-btn ghost" t-on-click="openRecords" t-esc="w.records"/>
       <div class="dh-tabs" role="tablist">
         <t t-foreach="tabs" t-as="t" t-key="t[0]">
           <button role="tab" t-att-aria-selected="state.tab === t[0] ? 'true' : 'false'"
@@ -483,6 +484,10 @@ class MachinesSimple extends Component {
             this.notification.add(e.data?.message || e.message, { type: "danger", sticky: true });
         }
         await this.load();
+    }
+
+    openRecords() {
+        return this.action.doAction("dharti_rental.action_machines", { onClose: () => this.load() });
     }
 
     openRec(id) {

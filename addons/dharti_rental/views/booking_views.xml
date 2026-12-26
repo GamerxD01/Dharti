@@ -194,7 +194,7 @@
     </record>
 
     <record id="action_booking_queue" model="ir.actions.act_window">
-        <field name="name">Queue</field>
+        <field name="name">Waiting list</field>
         <field name="res_model">dharti.booking</field>
         <field name="view_mode">list,form</field>
         <field name="context">{'search_default_queue': 1, 'search_default_g_service': 1}</field>
@@ -202,7 +202,7 @@
             <p>Requests from WhatsApp, SMS, missed calls and walk-ins land here, oldest first.</p></field>
     </record>
     <record id="action_booking_calendar" model="ir.actions.act_window">
-        <field name="name">Schedule</field>
+        <field name="name">Calendar</field>
         <field name="res_model">dharti.booking</field>
         <field name="view_mode">calendar,list,form</field>
         <field name="domain">[('state', 'in', ('scheduled', 'in_progress', 'done', 'billed'))]</field>

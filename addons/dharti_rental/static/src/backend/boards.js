@@ -201,13 +201,15 @@ const BOARD_WORDS = {
         find: "Find", find_ph: "Machine, farmer, village or booking no.", busy_only: "Only machines with work",
         showing: (a, b) => `${a} of ${b}`, down: "Broken down", service: "In service", no_match: "No machine matches.",
         no_machines: "No machines yet.", queue: "Waiting", oldest: "oldest first", rain: "waiting for rain",
-        schedule: "Give a date", nobody: "Nobody is waiting.", scheduled: "Date given. The farmer has been told." },
+        schedule: "Give a date", nobody: "Nobody is waiting.", scheduled: "Date given. The farmer has been told.",
+        view_day: "Day", view_cal: "Calendar" },
     hi: { eyebrow: "दिन का प्लान", sub: "धारीदार हिस्सा खेत तक जाने का समय है। एक मशीन पर दो बुकिंग कभी नहीं टकरातीं।",
         prev: "पिछला दिन", next: "अगला दिन", today: "आज", kind: "मशीन", all_kinds: "सभी मशीनें",
         find: "खोजें", find_ph: "मशीन, किसान, गाँव या बुकिंग नंबर", busy_only: "सिर्फ़ काम वाली मशीनें",
         showing: (a, b) => `${b} में से ${a}`, down: "खराब", service: "सर्विस में", no_match: "कोई मशीन नहीं मिली।",
         no_machines: "अभी कोई मशीन नहीं।", queue: "इंतज़ार में", oldest: "सबसे पुराना पहले", rain: "बारिश का इंतज़ार",
-        schedule: "तारीख दें", nobody: "कोई इंतज़ार में नहीं।", scheduled: "तारीख दे दी। किसान को बता दिया।" },
+        schedule: "तारीख दें", nobody: "कोई इंतज़ार में नहीं।", scheduled: "तारीख दे दी। किसान को बता दिया।",
+        view_day: "दिन", view_cal: "कैलेंडर" },
 };
 
 class DispatchBoard extends Component {
@@ -220,10 +222,16 @@ class DispatchBoard extends Component {
       <h1 t-esc="state.data ? state.data.label : ''"/>
       <div class="dh-sub" t-esc="t.sub"/>
     </div>
+    <div class="dh-head-right">
+    <div class="dh-tabs" role="tablist">
+      <button role="tab" class="on" aria-selected="true" t-esc="t.view_day"/>
+      <button role="tab" aria-selected="false" t-on-click="openCalendar" t-esc="t.view_cal"/>
+    </div>
     <div class="dh-tabs">
       <button t-on-click="() => this.shift(-1)" t-att-aria-label="t.prev">‹</button>
       <button t-on-click="() => this.shift(0)" t-esc="t.today"/>
       <button t-on-click="() => this.shift(1)" t-att-aria-label="t.next">›</button>
+    </div>
     </div>
   </header>
   <div class="dh-filters" t-if="state.data">
@@ -318,6 +326,10 @@ class DispatchBoard extends Component {
                 .join(" ").toLowerCase();
             return hay.includes(q);
         });
+    }
+
+    openCalendar() {
+        return this.action.doAction("dharti_rental.action_booking_calendar");
     }
 
     async load(day = null) {

@@ -14,6 +14,12 @@ FLEET = [                 # kind xmlid, how many (problem statement + owner's an
     ('kind_tractor', 8), ('kind_rotavator', 8), ('kind_seed_drill', 5),
     ('kind_harvester', 2), ('kind_straw_reaper', 2), ('kind_sprayer', 10), ('kind_pump', 5),
 ]
+# Pay per job hour, rounded up from MP minimum wages (1 Oct 2026 - 31 Mar 2027) over an 8-hour day:
+# skilled Rs 588/day -> Rs 75/h (tractor work), highly skilled Rs 651/day -> Rs 85/h (combine harvester).
+RATE_TRACTOR, RATE_HARVESTER = 75.0, 85.0
+# Engine-oil service every 250 engine hours (tractor manual schedule). Implements, sprayers and
+# pumps have no engine hour meter, so they get no interval.
+SERVICE_HOURS = {'kind_tractor': 250.0, 'kind_harvester': 250.0}
 OPERATORS = [             # 10 operators; names are placeholders to rename
     ('Ramesh Patidar', True), ('Suresh Chouhan', True), ('Mukesh Yadav', True), ('Rajesh Mandloi', False),
     ('Dinesh Patel', False), ('Santosh Jat', False), ('Kailash Choudhary', False), ('Mahesh Rathore', False),
@@ -48,6 +54,11 @@ class DhartiPreload(models.AbstractModel):
                 Eq.create({'name': f'{kind.name} {i}', 'is_dharti_machine': True, 'dharti_kind_id': kind.id,
                            'dharti_base_village_id': yard.id})
 
+        for xmlid, hours in SERVICE_HOURS.items():
+            kind = env.ref(f'dharti_rental.{xmlid}')
+            Eq.search([('dharti_kind_id', '=', kind.id), ('dharti_service_interval', '=', 0)]).write(
+                {'dharti_service_interval': hours})
+
         Emp = env['hr.employee']
         if not Emp.search_count([('is_dharti_operator', '=', True)]):
             field_kinds = [env.ref(f'dharti_rental.{x}').id for x in
@@ -55,4 +66,8 @@ class DhartiPreload(models.AbstractModel):
             harvester = env.ref('dharti_rental.kind_harvester').id
             for name, runs_harvester in OPERATORS:
                 Emp.create({'name': name, 'is_dharti_operator': True,
+                            'dharti_hourly_rate': RATE_HARVESTER if runs_harvester else RATE_TRACTOR,
                             'dharti_kind_ids': [(6, 0, field_kinds + ([harvester] if runs_harvester else []))]})
+        harvester_kind = env.ref('dharti_rental.kind_harvester')
+        for emp in Emp.search([('is_dharti_operator', '=', True), ('dharti_hourly_rate', '=', 0)]):
+            emp.dharti_hourly_rate = RATE_HARVESTER if harvester_kind in emp.dharti_kind_ids else RATE_TRACTOR

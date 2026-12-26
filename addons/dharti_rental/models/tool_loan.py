@@ -18,6 +18,8 @@ class DhartiToolLoan(models.Model):
     equipment_id = fields.Many2one('maintenance.equipment', 'Tool', required=True, index=True,
                                    domain=[('is_dharti_machine', '=', True), ('dharti_is_tool', '=', True)])
     farmer_id = fields.Many2one('res.partner', required=True, domain=[('is_farmer', '=', True)], tracking=True)
+    booking_id = fields.Many2one('dharti.booking', 'From request', readonly=True, copy=False,
+                                 help="The farmer's request this loan answers. It leaves the waiting list when the tool goes out.")
     farmer_phone = fields.Char(related='farmer_id.phone')
     village_id = fields.Many2one(related='farmer_id.dharti_village_id', store=True)
     service_id = fields.Many2one('product.product', required=True, domain=[('is_dharti_service', '=', True),
@@ -67,6 +69,9 @@ class DhartiToolLoan(models.Model):
             l.env['dharti.message']._send_template(l.farmer_id, 'tool_out', extra={
                 'tool': l.equipment_id.name, 'deposit': l.deposit, 'due': l.due_date.strftime('%d-%m-%Y'),
                 'rate': l.daily_rate})
+            if l.booking_id.state == 'request':
+                l.booking_id.write({'state': 'in_progress'})
+                l.booking_id.message_post(body=_("Tool handed over: %s.", l.name))
         return loans
 
     @api.onchange('service_id')
@@ -146,6 +151,8 @@ class DhartiToolLoan(models.Model):
             move.action_post()
             l.write({'invoice_id': move.id, 'state': 'settled', 'refunded_at': fields.Datetime.now(),
                      'refund_method': l.refund_method or l.deposit_method})
+            if l.booking_id and l.booking_id.state in ('request', 'in_progress', 'done'):
+                l.booking_id.write({'state': 'billed'})  # billed through the loan, never twice
             self.env['dharti.message']._send_template(l.farmer_id, 'tool_in', extra={
                 'tool': l.equipment_id.name, 'late': l.late_amount, 'damage': l.damage_amount, 'refund': l.refund_amount})
 

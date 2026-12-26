@@ -11,7 +11,7 @@ const WORDS = {
         from_n: (n) => `from ${n} farmer${n === 1 ? "" : "s"}`,
         todo: "To do", nothing: "Nothing to do right now. New requests will show here.",
         next_title: "Next in line", next_line: (d) => d === 0 ? "asked today" : `waiting ${d} day${d === 1 ? "" : "s"}`,
-        acres: "acres", needed: "needed from", give_date: "Give a date", open: "Open", all: "See all",
+        acres: "acres", needed: "needed from", give_date: "Give a date", hand_over: "Hand over the tool", open: "Open", all: "See all",
         more_waiting: (n) => `${n} more waiting`,
         msgs_title: "Messages a person must read", call: "Call", done: "Done",
         said: "Said", heard_nothing: "Could not hear the message",
@@ -40,7 +40,7 @@ const WORDS = {
         from_n: (n) => n === 1 ? "1 किसान से" : `${n} किसानों से`,
         todo: "करने के काम", nothing: "अभी कोई काम नहीं है। नई माँग यहाँ दिखेगी।",
         next_title: "अगला नंबर", next_line: (d) => d === 0 ? "आज माँगा" : `${d} दिन से इंतज़ार`,
-        acres: "एकड़", needed: "चाहिए", give_date: "तारीख दें", open: "खोलें", all: "सब देखें",
+        acres: "एकड़", needed: "चाहिए", give_date: "तारीख दें", hand_over: "औज़ार दें", open: "खोलें", all: "सब देखें",
         more_waiting: (n) => `${n} और इंतज़ार में`,
         msgs_title: "संदेश जो किसी को पढ़ने हैं", call: "फ़ोन करें", done: "हो गया",
         said: "कहा", heard_nothing: "संदेश सुनाई नहीं दिया",
@@ -141,7 +141,9 @@ class OwnerHome extends Component {
           </small>
         </div>
         <div class="dh-todo-act">
-          <button class="dh-btn" t-att-disabled="state.busy" t-on-click="() => this.schedule(d.next.id)" t-esc="w.give_date"/>
+          <button class="dh-btn" t-if="d.next.tool" t-att-disabled="state.busy"
+                  t-on-click="() => this.run('dharti.booking', 'action_hand_over_tool', [d.next.id])" t-esc="w.hand_over"/>
+          <button class="dh-btn" t-else="" t-att-disabled="state.busy" t-on-click="() => this.schedule(d.next.id)" t-esc="w.give_date"/>
           <button class="dh-btn ghost" t-on-click="() => this.openRec('dharti.booking', d.next.id)" t-esc="w.open"/>
         </div>
       </li>

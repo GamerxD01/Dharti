@@ -407,6 +407,16 @@ class DhartiBooking(models.Model):
             if b.start_dt and b.end_dt and b.end_dt <= b.start_dt:
                 raise ValidationError(_("A job must end after it starts."))
 
+    def action_hand_over_tool(self):
+        """Small tools are not scheduled with an operator: the farmer collects one against a deposit."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window', 'name': _("Hand over the tool"), 'res_model': 'dharti.tool.loan',
+            'view_mode': 'form', 'views': [[False, 'form']], 'target': 'current',
+            'context': {'default_farmer_id': self.farmer_id.id, 'default_service_id': self.service_id.id,
+                        'default_booking_id': self.id, 'default_deposit': 1000.0},
+        }
+
     def action_unschedule(self):
         for b in self.filtered(lambda x: x.state == 'scheduled'):
             b.allocation_ids.unlink()

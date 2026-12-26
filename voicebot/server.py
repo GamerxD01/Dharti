@@ -1,8 +1,11 @@
 """Dharti voice line: Exotel's Voicebot applet streams the caller's voice here.
 
-We play a beep, record until the farmer stops talking (or presses #), hang up the
-stream so the Exotel flow moves on, then post the recording to Odoo, which
-transcribes it with Sarvam and turns it into a draft booking.
+mode=guided (recommended): ask one question at a time in Hindi (name, village, machine, field
+size, day). Each answer goes to Odoo, which transcribes and checks it and sends back the next
+question, or asks again if it did not understand.
+
+mode=listen: one beep, the farmer says everything at once, and the recording goes to Odoo.
+mode=confirm: play a confirmation message that Odoo prepared, then hang up.
 """
 import asyncio
 import base64
@@ -94,6 +97,101 @@ async def confirm(ws, token, sid, call_sid, custom):
     await asyncio.sleep((len(pcm) * 2 + RATE * 3) / (RATE * 2) + 0.5)
 
 
+# guided calls: shorter answers, quicker turn-taking
+ANSWER_MAX_SECONDS = 15
+ANSWER_NO_SPEECH_SECONDS = 7
+ANSWER_SILENCE_END_MS = 1300
+
+
+async def reader(ws, q):
+    """Every event from Exotel goes into a queue, so we can play audio and listen in turn."""
+    async for msg in ws:
+        if msg.type == web.WSMsgType.TEXT:
+            await q.put(json.loads(msg.data))
+    await q.put({'event': 'stop'})
+
+
+async def drain(q, seconds):
+    """Let our audio play out, throwing away what the line sends meanwhile. False if the caller hung up."""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        try:
+            ev = await asyncio.wait_for(q.get(), timeout=left)
+        except asyncio.TimeoutError:
+            break
+        if ev.get('event') == 'stop':
+            return False
+    return True
+
+
+async def record(q):
+    """One answer: from first speech to a short pause. None if the caller hung up."""
+    pcm, speech, quiet_ms, noise = bytearray(), False, 0, None
+    started = time.monotonic()
+    while True:
+        elapsed = time.monotonic() - started
+        if (speech and quiet_ms >= ANSWER_SILENCE_END_MS) or elapsed > ANSWER_MAX_SECONDS or \
+                (not speech and elapsed > ANSWER_NO_SPEECH_SECONDS):
+            return bytes(pcm)
+        try:
+            ev = await asyncio.wait_for(q.get(), timeout=1)
+        except asyncio.TimeoutError:
+            continue
+        kind = ev.get('event')
+        if kind == 'stop':
+            return None
+        if kind == 'dtmf' and (ev.get('dtmf') or {}).get('digit') == '#':
+            return bytes(pcm)
+        if kind != 'media':
+            continue
+        frame = base64.b64decode((ev.get('media') or {}).get('payload') or b'')
+        level = rms(frame)
+        noise = level if noise is None else noise
+        if level > max(MIN_RMS, noise * 3):
+            speech, quiet_ms = True, 0
+        else:
+            noise = noise * 0.95 + level * 0.05
+            quiet_ms += FRAME_MS
+        if speech:
+            pcm += frame
+
+
+async def turn(session, token, caller, call_sid, step, pcm):
+    params = {'token': token, 'from': caller, 'sid': call_sid, 'step': step}
+    body = to_wav(pcm) if pcm else b''
+    async with session.post(f'{ODOO}/dharti/hook/voicebot/turn', params=params, data=body,
+                            headers={'Content-Type': 'audio/wav'}) as r:
+        if r.status != 200:
+            log.warning('call %s: Odoo answered %s at %s', call_sid, r.status, step)
+            return None, 'done'
+        return await r.read(), r.headers.get('X-Dharti-Next', 'done')
+
+
+async def guided(ws, q, token, sid, caller, call_sid):
+    step, answer, nxt = 'start', b'', 'done'
+    async with ClientSession(timeout=ClientTimeout(total=60)) as s:
+        while True:
+            wav, nxt = await turn(s, token, caller, call_sid, step, answer)
+            if wav:
+                pcm = wav_to_pcm(wav)
+                await send_audio(ws, sid, pcm)
+                if not await drain(q, len(pcm) / (RATE * 2) + 0.3):
+                    break  # hung up while we were speaking
+            if nxt in ('finish', 'done'):
+                break
+            await send_audio(ws, sid, BEEP)
+            if not await drain(q, len(BEEP) / (RATE * 2) + 0.15):
+                break
+            answer = await record(q)
+            if answer is None:
+                break
+            step = nxt
+        await ws.close()
+        if nxt == 'finish' or step != 'start':
+            await asyncio.sleep(4)  # let the call end before Odoo places the confirmation call
+            await turn(s, token, caller, call_sid, 'finish', b'')
+
+
 async def media(request):
     token = request.query.get('token', '')
     mode = request.query.get('mode', 'listen')
@@ -113,6 +211,16 @@ async def media(request):
             caller, call_sid = st.get('from'), st.get('call_sid')
             cp = st.get('custom_parameters') or {}
             token = token or cp.get('token', '')
+            if (cp.get('mode') or mode) == 'guided':
+                q = asyncio.Queue()
+                read = asyncio.create_task(reader(ws, q))
+                try:
+                    await guided(ws, q, token, sid, caller, call_sid)
+                except Exception:
+                    log.exception('guided call %s failed', call_sid)
+                    await ws.close()
+                read.cancel()
+                return ws
             if (cp.get('mode') or mode) == 'confirm':
                 try:
                     await confirm(ws, token, sid, call_sid, cp.get('CustomField') or cp.get('custom_field'))

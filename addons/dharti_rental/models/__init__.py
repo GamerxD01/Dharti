@@ -13,3 +13,4 @@ from . import res_config_settings
 from . import board
 from . import preload
 from . import spare_part
+from . import voice_session

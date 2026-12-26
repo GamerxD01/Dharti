@@ -81,6 +81,8 @@
                                 <button name="action_dharti_test_sms" type="object" string="Send test SMS" class="btn btn-secondary me-2"/>
                                 <button name="action_dharti_test_whatsapp" type="object" string="Send test WhatsApp" class="btn btn-secondary me-2"/>
                                 <button name="action_dharti_test_call" type="object" string="Test confirmation call" class="btn btn-secondary"/>
+                                <button name="action_dharti_prepare_questions" type="object" string="Prepare call questions" class="btn btn-secondary ms-2"
+                                        help="Guided calls ask name, village, machine, size and day one by one. This makes their Hindi voice once."/>
                             </div>
                         </setting>
                     </block>

@@ -202,14 +202,14 @@ const BOARD_WORDS = {
         showing: (a, b) => `${a} of ${b}`, down: "Broken down", service: "In service", no_match: "No machine matches.",
         no_machines: "No machines yet.", queue: "Waiting", oldest: "oldest first", rain: "waiting for rain",
         schedule: "Give a date", nobody: "Nobody is waiting.", scheduled: "Date given. The farmer has been told.",
-        view_day: "Day", view_cal: "Calendar" },
+        view_day: "Day", view_cal: "Calendar", hand_over: "Hand over" },
     hi: { eyebrow: "दिन का प्लान", sub: "धारीदार हिस्सा खेत तक जाने का समय है। एक मशीन पर दो बुकिंग कभी नहीं टकरातीं।",
         prev: "पिछला दिन", next: "अगला दिन", today: "आज", kind: "मशीन", all_kinds: "सभी मशीनें",
         find: "खोजें", find_ph: "मशीन, किसान, गाँव या बुकिंग नंबर", busy_only: "सिर्फ़ काम वाली मशीनें",
         showing: (a, b) => `${b} में से ${a}`, down: "खराब", service: "सर्विस में", no_match: "कोई मशीन नहीं मिली।",
         no_machines: "अभी कोई मशीन नहीं।", queue: "इंतज़ार में", oldest: "सबसे पुराना पहले", rain: "बारिश का इंतज़ार",
         schedule: "तारीख दें", nobody: "कोई इंतज़ार में नहीं।", scheduled: "तारीख दे दी। किसान को बता दिया।",
-        view_day: "दिन", view_cal: "कैलेंडर" },
+        view_day: "दिन", view_cal: "कैलेंडर", hand_over: "औज़ार दें" },
 };
 
 class DispatchBoard extends Component {
@@ -288,7 +288,8 @@ class DispatchBoard extends Component {
             <div class="dh-strong" t-esc="q.farmer"/>
             <small><t t-esc="q.service"/> · <t t-esc="q.village"/><t t-if="q.rain"> · <t t-esc="t.rain"/></t></small>
           </div>
-          <button class="dh-btn small" t-if="!q.rain" t-att-disabled="state.busy" t-on-click="() => this.schedule(q.id)" t-esc="t.schedule"/>
+          <button class="dh-btn small" t-if="q.tool" t-on-click="() => this.handOver(q.id)" t-esc="t.hand_over"/>
+          <button class="dh-btn small" t-elif="!q.rain" t-att-disabled="state.busy" t-on-click="() => this.schedule(q.id)" t-esc="t.schedule"/>
         </li>
         <li t-if="!state.data.queue.length" class="dh-empty" t-esc="t.nobody"/>
       </ol>
@@ -326,6 +327,11 @@ class DispatchBoard extends Component {
                 .join(" ").toLowerCase();
             return hay.includes(q);
         });
+    }
+
+    async handOver(id) {
+        const act = await this.orm.call("dharti.booking", "action_hand_over_tool", [[id]]);
+        return this.action.doAction(act, { onClose: () => this.load(this.state.day) });
     }
 
     openCalendar() {

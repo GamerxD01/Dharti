@@ -302,6 +302,27 @@ class DhartiWebhooks(http.Controller):
             Msg._ingest('voice', number, body='Caller did not say anything', external_id=sid)
         return Response('ok', status=200)
 
+    @http.route('/dharti/hook/voicebot/turn', type='http', auth='public', methods=['POST'], csrf=False)
+    def voicebot_turn(self, **kw):
+        """Guided call: the voicebot posts one answer (8 kHz WAV) and gets back the next question to play."""
+        token = self._param('hook_token')
+        if not token or not hmac.compare_digest(kw.get('token', ''), token):
+            return Response('forbidden', status=403)
+        number, sid, step = kw.get('from'), kw.get('sid'), kw.get('step', 'start')
+        if not number or not sid:
+            return Response('missing caller', status=400)
+        Session = request.env['dharti.voice.session'].sudo()
+        sess = Session.search([('call_sid', '=', sid)], limit=1)
+        if not sess:
+            partner = request.env['res.partner'].sudo()._dharti_find_by_phone(number)
+            sess = Session.create({'call_sid': sid, 'phone': number, 'partner_id': partner.id or False})
+        try:
+            wav, nxt = sess._turn(step, request.httprequest.get_data())
+        except Exception:
+            _logger.exception("guided call %s failed at %s", sid, step)
+            return Response('error', status=500)
+        return Response(wav, status=200, headers={'Content-Type': 'audio/wav', 'X-Dharti-Next': nxt})
+
     @http.route('/dharti/hook/exotel/missed', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
     def exotel_missed(self, **kw):
         """Optional missed-call flow (Passthru then Hangup): Dharti calls the farmer back."""

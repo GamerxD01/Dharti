@@ -119,8 +119,15 @@ continues, and posts the WAV to Odoo, which transcribes it with Sarvam and makes
 
 1. `docker compose up -d --build`
 2. A second tunnel for the voice service: `cloudflared tunnel --url http://localhost:8765`
-3. Exotel flow: Greeting ("speak after the beep" clip) → **Voicebot** with URL
-   `wss://VOICE-TUNNEL/media?token=TOKEN` (sample rate 8000) → Greeting (thank you) → Hangup.
+3. **Guided call (recommended).** Exotel flow: **Voicebot** with URL
+   `wss://VOICE-TUNNEL/media?token=TOKEN&mode=guided` (sample rate 8000) → **Hangup**. No greeting clip is needed:
+   the call itself says the welcome and asks, one at a time and in Hindi, for the name (skipped for a known farmer),
+   the village, the machine, the field size and the day. Each answer is transcribed and checked while the farmer is
+   still on the line. A village or machine that wasn't understood is asked again once, and what was understood is
+   said back ("गुलावट। कौन सी मशीन चाहिए?"). Press **Prepare call questions** in Settings once, so the first
+   caller doesn't wait for the voice to be made.
+4. One-breath call (older way): Greeting clip → Voicebot with `…&mode=listen` → thank-you clip → Hangup. The farmer
+   says everything after a single beep.
 
 The keypad menu (`/dharti/hook/exotel/menu`, Gather applet) still works as a no-speech fallback.
 

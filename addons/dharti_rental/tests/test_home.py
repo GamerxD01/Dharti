@@ -96,3 +96,73 @@ class TestFarmerName(TransactionCase):
                                             'dharti_name_missing': True})
         p.name = 'Kailash'
         self.assertFalse(p.dharti_name_missing)
+
+
+@tagged('post_install', '-at_install', 'dharti')
+class TestGuidedCall(TransactionCase):
+    """The call asks one question at a time; each answer is checked before the next one."""
+
+    def setUp(self):
+        super().setUp()
+        Msg = type(self.env['dharti.message'])
+        self.heard = []
+        patches = [patch.object(Msg, '_tts', lambda s, text: b'RIFFwav' + text.encode()[:20]),
+                   patch.object(Msg, '_transcribe', lambda s, audio, mime: self.heard.pop(0)),
+                   patch.object(Msg, '_send', lambda *a, **k: False),
+                   patch.object(Msg, '_confirm_calls_ready', lambda s: False)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.village = self.env['dharti.village'].search([('name', '=', 'Gulawat')], limit=1) or \
+            self.env['dharti.village'].create({'name': 'Gulawat', 'name_hi': 'गुलावट',
+                                               'district_id': self.env['dharti.district'].search([], limit=1).id})
+
+    def test_question_by_question(self):
+        sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL1', 'phone': '+919822200001'})
+        wav, nxt = sess._turn('start', b'')
+        self.assertEqual(nxt, 'name')
+        audio = b'x' * 2000
+        self.heard = ['मेरा नाम रमेश पटेल है', 'गोलावाट', 'कुछ नहीं', 'सीड ड्रिल', 'आठ', 'कल']
+        self.assertEqual(sess._turn('name', audio)[1], 'village')
+        self.assertEqual(sess._turn('village', audio)[1], 'machine')     # vowel slip still matched
+        self.assertEqual(sess._turn('machine', audio)[1], 'machine')     # not understood: asked again
+        self.assertEqual(sess._turn('machine', audio)[1], 'size')
+        self.assertEqual(sess._turn('size', audio)[1], 'when')           # a bare number is taken as bigha
+        self.assertEqual(sess._turn('when', audio)[1], 'finish')
+        sess._turn('finish', b'')
+        p = self.env['res.partner'].search([('phone', 'like', '9822200001')])
+        self.assertEqual(p.name, 'रमेश पटेल')
+        b = self.env['dharti.booking'].search([('farmer_id', '=', p.id)])
+        self.assertEqual(b.service_id, self.env.ref('dharti_rental.svc_seed_drill'))
+        self.assertEqual(b.village_id, self.village)
+        self.assertAlmostEqual(b.field_id.area_acres, 8 * self.village.district_id.bigha_in_acres, 2)
+        self.assertEqual(sess.state, 'done')
+
+    def test_known_farmer_skips_name(self):
+        p = self.env['res.partner'].create({'name': 'Kailash', 'phone': '9822200002', 'is_farmer': True})
+        sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL2', 'phone': '+919822200002', 'partner_id': p.id})
+        self.assertEqual(sess._turn('start', b'')[1], 'village')
+
+
+@tagged('post_install', '-at_install', 'dharti')
+class TestToolRequest(TransactionCase):
+
+    def test_tool_request_hand_over_and_settle(self):
+        Msg = type(self.env['dharti.message'])
+        with patch.object(Msg, '_send', lambda *a, **k: False):
+            farmer = self.env['res.partner'].create({'name': 'Gopal', 'phone': '9833300001', 'is_farmer': True})
+            village = self.env['dharti.village'].search([], limit=1)
+            field = self.env['dharti.field'].create({'farmer_id': farmer.id, 'village_id': village.id,
+                                                     'entered_value': 2, 'entered_unit': 'acre'})
+            svc = self.env.ref('dharti_rental.svc_small_tools')
+            b = self.env['dharti.booking'].create({'farmer_id': farmer.id, 'field_id': field.id, 'service_id': svc.id})
+            act = b.action_hand_over_tool()
+            tool = self.env['maintenance.equipment'].search([('dharti_is_tool', '=', True), ('dharti_status', '=', 'ready')]
+                                                            ).filtered(lambda e: not e.dharti_current_loan_id)[:1]
+            loan = self.env['dharti.tool.loan'].with_context(**act['context']).create({'equipment_id': tool.id})
+            self.assertEqual(loan.booking_id, b)
+            self.assertEqual(b.state, 'in_progress')
+            loan.write({'condition_in': 'good'})
+            loan.action_check_in()
+            loan.action_settle()
+            self.assertEqual(b.state, 'billed')

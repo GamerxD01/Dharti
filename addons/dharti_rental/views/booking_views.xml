@@ -31,7 +31,9 @@
             <form>
                 <header>
                     <button name="action_schedule" type="object" string="Find slot and confirm" class="btn-primary"
-                            invisible="state != 'request'"/>
+                            invisible="state != 'request' or service_unit == 'day'"/>
+                    <button name="action_hand_over_tool" type="object" string="Hand over the tool" class="btn-primary"
+                            invisible="state != 'request' or service_unit != 'day'"/>
                     <button name="action_open_queue_override" type="object" string="Move up (with reason)"
                             invisible="state != 'request'" groups="dharti_rental.group_dharti_manager"/>
                     <button name="action_unschedule" type="object" string="Back to queue" invisible="state != 'scheduled'"/>

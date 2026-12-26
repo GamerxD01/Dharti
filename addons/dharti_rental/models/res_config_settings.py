@@ -107,6 +107,18 @@ class ResConfigSettings(models.TransientModel):
                 'params': {'title': _("WhatsApp connected"), 'type': 'success', 'sticky': True,
                            'message': _("Messages to this WhatsApp number now go to: %s. Send a WhatsApp message to test.", names)}}
 
+    def action_dharti_prepare_questions(self):
+        """Make the Hindi voice for the guided call's fixed questions now, so the first caller does not wait."""
+        from .voice_session import PROMPTS
+        Sess = self.env['dharti.voice.session']
+        made = 0
+        for key, text in PROMPTS.items():
+            if '{' not in text:
+                Sess._prompt_wav(text)
+                made += 1
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'type': 'success', 'message': _("%s call questions are ready.", made)}}
+
     def action_dharti_test_call(self):
         self.execute()
         phone = self.env['ir.config_parameter'].sudo().get_param('dharti.test_phone')

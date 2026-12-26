@@ -72,36 +72,51 @@ reach the laptop through two free cloudflared tunnels.
 
 ## 4. The pipelines
 
-### 4.1 A farmer calls and speaks (Exotel Voicebot)
+### 4.1 A farmer calls and is asked one question at a time (guided call)
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor F as Farmer (any phone)
-    participant E as Exotel flow
+    participant E as Exotel (Voicebot applet)
     participant V as Voicebot service
-    participant O as Odoo (dharti_rental)
+    participant O as Odoo
     participant S as Sarvam
     F->>E: Calls the ExoPhone
-    E->>F: Hindi greeting (ElevenLabs clip): say name, village, machine, bigha, day
-    E->>V: Voicebot applet opens WebSocket /media?token=…
-    V->>F: Beep
-    F->>V: Speaks (raw 8 kHz PCM, 20 ms frames)
-    Note over V: Energy-based voice detection:<br/>ends after 1.8 s of silence, 45 s max,<br/>10 s with no speech, or # pressed
-    V->>E: Closes the socket (the flow moves on to "thank you")
-    V->>O: POST /dharti/hook/voicebot/audio (WAV, caller, call id)
-    O->>S: Speech to text (saaras:v3, hi-IN)
-    S-->>O: "मेरा नाम रमेश पटेल है, गुलावट, सीड ड्रिल, आठ बीघा, कल"
-    O->>O: Intake (4.5) → farmer, field, request in the queue
-    O->>E: Confirmation call (4.6): "request is in the queue"
+    E->>V: WebSocket /media?mode=guided
+    V->>O: turn: start
+    O-->>V: "नमस्ते… आपका नाम क्या है?" (cached Hindi speech)
+    loop name → village → machine → size → day
+        V->>F: Question, then a beep
+        F->>V: Answer (voice detection ends it after a 1.3 s pause, or #)
+        V->>O: turn: this answer (WAV)
+        O->>S: Speech to text
+        O->>O: Check just this answer (village known? machine known? size and unit?)
+        alt understood
+            O-->>V: Echo + next question ("गुलावट। कौन सी मशीन चाहिए?")
+        else not understood (first time)
+            O-->>V: "माफ़ कीजिए, गाँव का नाम समझ नहीं आया…" (same question again)
+        end
+    end
+    O-->>V: "धन्यवाद। आपकी सीड ड्रिल की माँग दर्ज हो गई है…"
+    V->>E: Hangs up the stream (flow ends)
+    V->>O: turn: finish (a few seconds later)
+    O->>O: Answers → one request through the same intake (4.5)
+    O->>E: Confirmation call (4.6)
 ```
 
-**Why a WebSocket and not a recording?** The Exotel trial has no recording or voicemail applet. The Voicebot applet
-streams the call audio live, so we capture it ourselves. When our service closes the socket, Exotel continues to the
-next applet in the flow.
+**Why one question at a time?** A farmer saying five things in one breath often leaves one out or mumbles the
+village. Asking each question on its own gives short answers that speech-to-text gets right. Each answer is checked
+the moment it arrives, so a village or machine that wasn't understood is asked again while the farmer is still on the
+line, instead of becoming an SMS asking them to call again. A known caller isn't asked their name. Hearing what was
+understood said back ("गुलावट।") tells the farmer it went in right.
 
 **Why our own silence detection?** Farmers pause, and phone lines are noisy. A simple energy threshold over 20 ms
-frames, with a 1.8 second end-of-speech pause and hard limits, works reliably on 8 kHz audio without a model.
+frames works reliably on 8 kHz audio without a model. Answers end after a 1.3 s pause, a 15 s limit, or #.
+
+**Voice for the questions.** Sarvam text-to-speech makes each question once, and it is kept as an attachment, so
+later calls play it instantly. **Prepare call questions** in Settings makes them all ahead of time. The older
+"say everything after one beep" mode (`mode=listen`) is still there.
 
 ### 4.2 A farmer presses keys (keypad menu)
 
@@ -461,7 +476,7 @@ shared token, and the token can be changed in Settings at any time.
 
 ## 9. How it is tested
 
-- **50 automated tests** (Odoo test framework) cover:
+- **53 automated tests** (Odoo test framework) cover:
   - fair queue order, the double-booking refusal, operator leave, the rain gate and rain sums;
   - bigha conversion, Hindi and Hinglish intake, keypad menus, village vowel slips, voice-note replies;
   - group bookings and group rates, the bill following the job record, tool deposits and late days;

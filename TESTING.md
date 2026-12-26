@@ -59,7 +59,9 @@ Call the ExoPhone 07314625976, wait for the greeting, and press 2 (seed drill).
 if the village is unknown.
 
 **2. Speak the request (phone)**
-Call the ExoPhone. After the beep, say: "मेरा नाम रमेश पटेल है, गुलावट, सीड ड्रिल, आठ बीघा, कल", then press #.
+Call the ExoPhone. The call asks five questions one at a time, each followed by a beep. Answer them:
+"रमेश पटेल" → "गुलावट" → "सीड ड्रिल" → "आठ बीघा" → "कल". Try saying a village it can't know: it asks again.
+The guided call needs the Exotel Voicebot URL to end in `&mode=guided`.
 → Within about 20 s a new message appears with the text. A request is in Bookings → Waiting list, and a
 farmer **Ramesh Patel** exists (not "Farmer 1234"). You get a Hindi confirmation call. If you don't answer it,
 an SMS follows.
@@ -157,6 +159,11 @@ In the operator app, or Machines → Diesel → New: add litres and ₹ against 
 
 ## D. Tools
 
+**20a. A farmer asks for a sprayer**
+A small-tools request in the Waiting list shows **Hand over the tool** instead of Give a date, on Home, on the Day
+plan and on the booking. Press it, pick the sprayer and take the deposit. The request leaves the waiting list, and
+it is marked billed when the loan is settled, so it is never billed twice.
+
 **20. Sprayer out and back**
 Machines → Tools given out → New: pick a sprayer, a farmer, 2 days, condition Good, ₹1,000 deposit cash.
 → The Machines → All machines card says "With farmers".
@@ -235,7 +242,7 @@ switch works. The page refreshes every minute.
 ```
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo -d dharti -u dharti_rental --test-tags /dharti_rental --stop-after-init --no-http
 ```
-→ The last line should say `0 failed, 0 error(s) of 50 tests`.
+→ The last line should say `0 failed, 0 error(s) of 53 tests`.
 
 ---
 

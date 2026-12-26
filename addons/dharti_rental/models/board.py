@@ -180,7 +180,8 @@ class DhartiBoard(models.AbstractModel):
             'next': nxt and {'id': nxt.id, 'ref': nxt.name, 'farmer': nxt.farmer_id.name,
                              'phone': phone_key(nxt.farmer_id.phone), 'service': svc(nxt), 'village': village(nxt),
                              'acres': nxt.field_id.area_acres, 'waiting_days': (today - nxt.request_at.date()).days,
-                             'needed': nxt.needed_from and nxt.needed_from.isoformat()} or False,
+                             'needed': nxt.needed_from and nxt.needed_from.isoformat(),
+                             'tool': nxt.service_unit == 'day'} or False,
             'to_bill': to_bill.ids,
             'down': [{'id': m.id, 'name': self._eq_label(m)[0]} for m in machines.filtered(lambda m: m.dharti_status == 'down')],
             'service_due': [{'id': m.id, 'name': self._eq_label(m)[0], 'over': round(-m.dharti_hours_to_service, 1)}
@@ -378,6 +379,7 @@ class DhartiBoard(models.AbstractModel):
             'rows': [{'id': m.id, 'name': label, 'kind': m.dharti_kind_id.name, 'status': m.dharti_status,
                       'blocks': by_m.get(m.id, [])} for m, label in zip(machines, self._eq_label(machines))],
             'queue': [{'id': b.id, 'ref': b.name, 'farmer': b.farmer_id.name, 'village': b.village_id.name,
-                       'service': b.service_id.name, 'pos': b.queue_position, 'rain': b.waiting_for_rain}
+                       'service': b.service_id.name, 'pos': b.queue_position, 'rain': b.waiting_for_rain,
+                       'tool': b.service_unit == 'day'}
                       for b in self.env['dharti.booking'].search([('state', '=', 'request')], limit=40)],
         }

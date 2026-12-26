@@ -61,6 +61,7 @@
                             <field name="refund_amount"/>
                             <field name="refund_method" invisible="state == 'out'"/>
                             <field name="invoice_id" invisible="not invoice_id"/>
+                            <field name="booking_id" invisible="not booking_id"/>
                         </group>
                     </group>
                     <group string="Back" invisible="not id">

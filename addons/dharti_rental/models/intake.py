@@ -120,9 +120,13 @@ class DhartiIntake(models.AbstractModel):
         msg = msg.sudo()
         Booking = self.env['dharti.booking'].sudo()
         if msg.channel == 'missed_call':
+            Msg = self.env['dharti.message']
+            if Msg._twilio_callback(msg.phone, msg.partner_id):
+                msg.write({'state': 'done', 'error': _("Called back automatically to take the request by voice.")})
+                return
             self._needs_staff(msg, _("Missed call: call the farmer back."))
             if msg.partner_id:
-                self.env['dharti.message']._send_template(msg.partner_id, 'missed_call')
+                Msg._send_template(msg.partner_id, 'missed_call')
             return
 
         text = (msg.transcript or msg.body or '').strip()

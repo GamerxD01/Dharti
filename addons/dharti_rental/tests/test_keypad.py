@@ -103,3 +103,30 @@ class TestKeypad(TransactionCase):
             m = Msg._ingest('voice', '+919111111111', kind='audio', external_id='CA1', audio=(b'RIFF', 'audio/wav'))
         self.assertEqual(m.state, 'parsed')
         self.assertEqual(m.booking_id.channel, 'voice_call')
+
+    def test_missed_call_is_called_back(self):
+        P = self.env['ir.config_parameter'].sudo()
+        for k, v in {'voice_account_sid': 'AC1', 'voice_number': '+15550001111',
+                     'public_url': 'https://x.trycloudflare.com', 'hook_token': 'tok'}.items():
+            P.set_param(f'dharti.{k}', v)
+        calls = []
+
+        class R:
+            status_code = 201
+            def json(self): return {'sid': 'CA77'}
+
+        def fake_post(url, data=None, auth=None, timeout=None, **kw):
+            calls.append((url, data, auth))
+            return R()
+        with patch('odoo.addons.dharti_rental.models.messaging.requests.post', side_effect=fake_post):
+            m = self.env['dharti.message']._ingest('missed_call', '+919111111111', body='Missed call', kind='call',
+                                                   external_id='mc1')
+            self.env['dharti.message']._ingest('missed_call', '+919111111111', body='Missed call', kind='call',
+                                               external_id='mc2')
+        self.assertEqual(m.state, 'done')
+        self.assertEqual(len(calls), 1)  # second missed call within 10 min is not called again
+        url, data, auth = calls[0]
+        self.assertIn('/Accounts/AC1/Calls.json', url)
+        self.assertEqual(data['To'], '+919111111111')
+        self.assertEqual(data['Url'], 'https://x.trycloudflare.com/dharti/hook/voice/answer?token=tok')
+        self.assertEqual(auth, ('AC1', 'tw-secret'))

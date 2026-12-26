@@ -49,11 +49,22 @@ message has a short SMS version, and the inbox shows how many parts each one use
 
 ### Call-and-speak line (Twilio)
 
-Buy a voice-capable number in Twilio, then under the number's *A call comes in* webhook set
-`https://YOUR-TUNNEL/dharti/hook/voice/answer?token=TOKEN` (TOKEN = the missed-call token in Settings).
-Enter the Twilio account SID and auth token in Settings so request signatures are checked and recordings can be
-downloaded. Any provider that can POST `From` and `RecordingUrl` to `/dharti/hook/voice/recorded?token=TOKEN`
-works the same way.
+The farmer gives a **missed call** to Dharti's own Indian number (the Android phone running the SMS gateway).
+The missed-call webhook fires, Dharti **calls the farmer back through Twilio**, plays a Hindi prompt and records
+up to 60 seconds. The recording is transcribed and becomes a draft booking. The farmer pays nothing and needs no
+smartphone. Staff can also press **Call back** on any inbox message.
+
+Setup:
+1. Twilio console: note the **Account SID**, **Auth token** and your Twilio **phone number**.
+2. Trial accounts can only call **verified** numbers: Phone Numbers → Verified Caller IDs → add each phone you
+   will demo with. Voice → Settings → Geo permissions: allow **India**. Trial calls start with a short Twilio
+   notice and ask the listener to press a key; upgrading removes this.
+3. Odoo Settings → Call and speak: Public URL (your tunnel address), Twilio number, SID and auth token.
+   Press **Generate tokens** if the missed-call token is empty.
+4. Optional, for people who call the Twilio number directly: set the number's *A call comes in* webhook to
+   `https://YOUR-TUNNEL/dharti/hook/voice/answer?token=TOKEN`.
+
+Twilio SMS is not used for India: Indian SMS needs DLT registration, so SMS goes through the Android gateway.
 
 ## Run it on your laptop
 
@@ -140,5 +151,5 @@ addons/dharti_rental/
   controllers/           operator app API, webhooks, public queue
   static/src/app/        operator phone app (offline, service worker)
   static/src/backend/    owner dashboard and machine board (OWL)
-  tests/                 automated tests (19)
+  tests/                 automated tests (20)
 ```

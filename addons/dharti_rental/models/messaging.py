@@ -305,9 +305,58 @@ class DhartiMessage(models.Model):
             return True
         if not signature:
             return False
-        data = url + ''.join(k + str(params[k]) for k in sorted(params))
-        digest = base64.b64encode(hmac.new(token.encode(), data.encode(), hashlib.sha1).digest()).decode()
-        return hmac.compare_digest(digest, signature)
+        candidates = {url}
+        public = self._param('public_url').rstrip('/')
+        if public and '/dharti/' in url:
+            candidates.add(public + url[url.index('/dharti/'):])
+        for u in candidates:
+            data = u + ''.join(k + str(params[k]) for k in sorted(params))
+            digest = base64.b64encode(hmac.new(token.encode(), data.encode(), hashlib.sha1).digest()).decode()
+            if hmac.compare_digest(digest, signature):
+                return True
+        return False
+
+    @api.model
+    def _voice_ready(self):
+        return bool(self._param('voice_account_sid') and self._param('voice_auth_token')
+                    and self._param('voice_number') and self._param('public_url') and self._param('hook_token'))
+
+    @api.model
+    def _twilio_callback(self, phone, partner=None):
+        """Call the farmer back so they can speak their request; the caller pays nothing."""
+        if not self._voice_ready():
+            return False
+        key = phone_key(phone)
+        recent = self.sudo().search_count([('direction', '=', 'out'), ('channel', '=', 'voice'),
+                                            ('phone', 'like', key), ('state', '=', 'sent'),
+                                            ('create_date', '>=', fields.Datetime.now() - timedelta(minutes=10))])
+        if recent:
+            return False  # one call-back per number every 10 minutes
+        base = self._param('public_url').rstrip('/')
+        sid = self._param('voice_account_sid')
+        msg = self.sudo().create({'direction': 'out', 'channel': 'voice', 'kind': 'call', 'phone': phone,
+                                  'partner_id': partner.id if partner else False, 'body': 'Call-back to take request'})
+        try:
+            r = requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json", timeout=20,
+                              auth=(sid, self._param('voice_auth_token')),
+                              data={'To': '+' + _wa_number(phone), 'From': self._param('voice_number'),
+                                    'Url': f"{base}/dharti/hook/voice/answer?token={self._param('hook_token')}",
+                                    'Method': 'POST'})
+            if r.status_code >= 300:
+                raise UserError(r.text[:500])
+            msg.write({'state': 'sent', 'external_id': r.json().get('sid')})
+            return msg
+        except Exception as e:
+            msg.write({'state': 'failed', 'error': str(e)[:1000]})
+            return False
+
+    def action_call_back(self):
+        for m in self:
+            if not self._voice_ready():
+                raise UserError(_("Set the Twilio account, number and public URL in Settings first."))
+            if not self._twilio_callback(m.phone, m.partner_id):
+                raise UserError(_("Call not placed. See the latest outgoing call in the inbox for the reason."))
+        return True
 
     @api.model
     def _download_recording(self, url):

@@ -26,6 +26,8 @@
                     <button name="action_reprocess" type="object" string="Read again" invisible="direction != 'in'"/>
                     <button name="action_retry_transcription" type="object" string="Transcribe again"
                             invisible="not attachment_id"/>
+                    <button name="action_call_back" type="object" string="Call back (farmer speaks request)"
+                            invisible="direction != 'in'" class="btn-primary"/>
                     <button name="action_mark_done" type="object" string="Handled" invisible="state == 'done'"/>
                     <field name="state" widget="statusbar"/>
                 </header>

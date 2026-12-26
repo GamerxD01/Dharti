@@ -40,8 +40,10 @@
                         </setting>
                     </block>
                     <block title="Call and speak (keypad phones)">
-                        <setting string="Twilio voice number" help="Voice webhook (A call comes in): https://YOUR-TUNNEL/dharti/hook/voice/answer?token=TOKEN (the missed-call token). The farmer hears a Hindi prompt and speaks; the recording becomes a draft booking.">
+                        <setting string="Twilio voice" help="Missed calls are called back through Twilio so the farmer speaks the request for free. Incoming calls: set the number's 'A call comes in' webhook to https://YOUR-TUNNEL/dharti/hook/voice/answer?token=TOKEN (the missed-call token).">
                             <div class="content-group">
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_public_url"/><field name="dharti_public_url" class="col-lg-8" placeholder="https://abc.trycloudflare.com"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_voice_number"/><field name="dharti_voice_number" class="col-lg-8" placeholder="+1..."/></div>
                                 <div class="row mt8"><label class="col-lg-4" for="dharti_voice_account_sid"/><field name="dharti_voice_account_sid" class="col-lg-8"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_voice_auth_token"/><field name="dharti_voice_auth_token" password="True" class="col-lg-8"/></div>
                             </div>

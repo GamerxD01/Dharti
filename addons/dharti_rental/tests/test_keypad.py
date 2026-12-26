@@ -208,3 +208,8 @@ class TestKeypad(TransactionCase):
         u = self.env['dharti.message'].with_context(dharti_service_id=drill.id)._ingest(
             'voice', '+919333333333', body='Keypad 2', external_id='ivr2')
         self.assertEqual(u.state, 'needs_staff')
+
+    def test_company_number_is_not_a_farmer(self):
+        self.env.company.partner_id.phone = '9444444444'
+        m = self.env['dharti.message']._ingest('voice', '+919444444444', body='Keypad 2', external_id='co1')
+        self.assertFalse(m.partner_id)

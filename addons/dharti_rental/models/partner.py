@@ -72,7 +72,8 @@ class ResPartner(models.Model):
         key = phone_key(number)
         if not key:
             return self.browse()
-        return self.search([('dharti_phone_key', '=', key)], order='is_farmer desc, id', limit=1)
+        # only farmers: a staff or company number must never be mistaken for the caller's farmer record
+        return self.search([('dharti_phone_key', '=', key), ('is_farmer', '=', True)], order='id', limit=1)
 
     def action_dharti_call_now(self):
         """Phone the farmer through Twilio: Hindi prompt, they speak the request, it becomes a draft booking."""

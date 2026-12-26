@@ -67,6 +67,10 @@ class ResConfigSettings(models.TransientModel):
                                     help="e.g. https://abc.trycloudflare.com - where Twilio and Meta reach this server.")
 
 
+    dharti_call_ask_name = fields.Boolean(
+        'Always ask the caller\'s name', config_parameter='dharti.call_ask_name',
+        help="Normally a caller Dharti already knows is greeted by name and not asked again. Tick this when several "
+             "people test from one phone, so every call asks the name.")
     dharti_test_redirect = fields.Boolean(
         'Test mode: send everything to the test phone', config_parameter='dharti.test_redirect',
         help="Every call, SMS and WhatsApp, to farmers, demo farmers and operators, goes to the test phone instead, "

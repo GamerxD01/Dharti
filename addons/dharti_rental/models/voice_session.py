@@ -89,7 +89,8 @@ class DhartiVoiceSession(models.Model):
         self[field] = json.dumps(data, ensure_ascii=False)
 
     def _steps(self):
-        known = self.partner_id and not self.partner_id.dharti_name_missing
+        ask_name = self.env['ir.config_parameter'].sudo().get_param('dharti.call_ask_name') == 'True'
+        known = self.partner_id and not self.partner_id.dharti_name_missing and not ask_name
         return [s for s in STEPS if not (s == 'name' and known)]
 
     def _next_step(self, after):
@@ -179,7 +180,8 @@ class DhartiVoiceSession(models.Model):
         if step == 'start':
             self.step = self._steps()[0]
             p = self.partner_id
-            hello = PROMPTS['welcome_known'].format(name=p.name) if p and not p.dharti_name_missing else PROMPTS['welcome']
+            known = p and not p.dharti_name_missing and self._steps()[0] != 'name'
+            hello = PROMPTS['welcome_known'].format(name=p.dharti_name_hi or p.name) if known else PROMPTS['welcome']
             return self._say(hello, PROMPTS[self.step]), self.step
         if step == 'finish':
             self._finish()

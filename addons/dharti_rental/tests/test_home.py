@@ -168,6 +168,12 @@ class TestGuidedCall(TransactionCase):
             sess._turn('village', b'x' * 2000)
         self.assertIn('मैंने सुना: बाजार वाला गाँव', said[0])
 
+    def test_always_ask_name(self):
+        self.env['ir.config_parameter'].sudo().set_param('dharti.call_ask_name', 'True')
+        p = self.env['res.partner'].create({'name': 'Kailash', 'phone': '9822200005', 'is_farmer': True})
+        sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL5', 'phone': '+919822200005', 'partner_id': p.id})
+        self.assertEqual(sess._turn('start', b'')[1], 'name')
+
     def test_known_farmer_skips_name(self):
         p = self.env['res.partner'].create({'name': 'Kailash', 'phone': '9822200002', 'is_farmer': True})
         sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL2', 'phone': '+919822200002', 'partner_id': p.id})

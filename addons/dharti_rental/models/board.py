@@ -200,10 +200,26 @@ class DhartiBoard(models.AbstractModel):
             'emis': emis,
             'jobs': [{'id': b.id, 'time': to_ist(b.start_dt).strftime('%H:%M'), 'service': svc(b),
                       'farmer': b.farmer_id._dharti_display(hi), 'village': village(b), 'state': b.state,
-                      'machines': ', '.join(self._eq_label(b.equipment_ids)), 'operator': b.operator_id.name or ''}
+                      'machines': ', '.join(self._eq_label(b.equipment_ids)), 'operator': b.operator_id.name or '',
+                      'accepted': bool(b.operator_accepted_at)}
                      for b in jobs],
             'charts': self._home_charts(today, hi),
+            'owers': self._top_owers(hi),
         }
+
+    def _top_owers(self, hi, limit=5):
+        from .partner import phone_key
+        groups = self.env['account.move']._read_group(
+            [('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('partner_id.is_farmer', '=', True),
+             ('payment_state', 'in', ('not_paid', 'partial'))],
+            ['partner_id'], ['amount_residual:sum', 'invoice_date:min'], order='amount_residual:sum desc', limit=limit)
+        out = []
+        for p, due, oldest in groups:
+            v = p.dharti_village_id
+            out.append({'id': p.id, 'name': p._dharti_display(hi), 'phone': phone_key(p.phone), 'due': round(due),
+                        'village': ((v.name_hi or v.name) if hi else v.name) or '',
+                        'since': oldest.isoformat() if oldest else ''})
+        return out
 
     def _home_charts(self, today, hi):
         """Three pictures the owner asked for: money per week, what each machine leaves after its costs, and who

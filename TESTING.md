@@ -222,6 +222,30 @@ Bookings → All bookings shows columns Waiting / Scheduled / In the field / Wor
 Open Messages: demo farmers' replies say **Demo farmer: not sent**. No real phone gets anything.
 **Remove demo data** deletes all of it and leaves your real farmers and bookings alone.
 
+**26a-2. Operator logins (made by the demo season)**
+Every operator gets a login when the demo season loads. Password for all of them: `dharti2026`.
+Logins are the first name in small letters: `bhagwan`, `lakhan`, `suresh`, `dilip`, `santosh`, `nandkishore`,
+`kamal`, `ajay`, `hukum`, `rameshwar` (Setup → Operators shows each one). *Remove demo data* switches them off.
+- On a phone (or a private window) open `https://<odoo tunnel>/operator` → sign in → the operator app opens.
+- **EN | हिं** at the top switches the whole app.
+- A scheduled job marked **New job** → open it → **Accept the job**. The office sees *✓ Operator accepted* on the
+  booking card and on Home's Today's jobs, and the farmer gets a call + SMS: who is coming, when, and his number.
+- Then **Start the job** → meter → the owner's Machines page shows the machine *In a field* with that operator.
+- As the owner you can also open `/dharti/app` and pick any operator (no second login needed).
+
+**26a-3. Test everything with one phone**
+Setup → Settings → Check messages: put your phone in **Test phone number** and tick **Test mode**.
+Now every call, SMS and WhatsApp, to any farmer, demo farmer or operator, rings or reaches your phone, and each SMS
+starts with `[टेस्ट: name]` so you know who it was for. Scheduled reminders never go to demo farmers.
+Try: Home → *Owe the most* → **Dharti calls them** (a Hindi dues call + SMS); schedule a request (farmer call + SMS,
+operator SMS); accept the job in the operator app (farmer call + SMS). Untick Test mode after the demo.
+
+**26a-4. Guided call: read-back and 8 / 9**
+Call the ExoPhone. After the last question Dharti reads everything back: *"मैंने यह लिखा है। नाम …, गाँव …, मशीन …,
+खेत …, दिन …। सही है तो 8 दबाइए … बदलना है तो 9 दबाइए"*. Press **8** (or say हाँ) → request made. Press **9** → it asks
+again from the village. If an answer is unclear it says *"मैंने सुना: …"* and asks again; if nothing was heard it
+asks you to speak closer and louder. You can press the key while it is still speaking.
+
 **26b. Menus**
 Each top menu has only a few items:
 - Bookings: All bookings, Day plan, Book for a group
@@ -264,7 +288,7 @@ switch works. The page refreshes every minute.
 ```
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo -d dharti -u dharti_rental --test-tags /dharti_rental --stop-after-init --no-http
 ```
-→ The last line should say `0 failed, 0 error(s) of 56 tests`.
+→ The last line should say `0 failed, 0 error(s) of 61 tests`.
 
 ---
 

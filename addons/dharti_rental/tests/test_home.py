@@ -128,7 +128,8 @@ class TestGuidedCall(TransactionCase):
         self.assertEqual(sess._turn('machine', audio)[1], 'machine')     # not understood: asked again
         self.assertEqual(sess._turn('machine', audio)[1], 'size')
         self.assertEqual(sess._turn('size', audio)[1], 'when')           # a bare number is taken as bigha
-        self.assertEqual(sess._turn('when', audio)[1], 'finish')
+        self.assertEqual(sess._turn('when', audio)[1], 'confirm')        # everything is read back
+        self.assertEqual(sess._turn('confirm', b'', '8')[1], 'finish')   # 8 = correct
         sess._turn('finish', b'')
         p = self.env['res.partner'].search([('phone', 'like', '9822200001')])
         self.assertEqual(p.name, 'Ramesh Patel')        # English screens
@@ -138,6 +139,34 @@ class TestGuidedCall(TransactionCase):
         self.assertEqual(b.village_id, self.village)
         self.assertAlmostEqual(b.field_id.area_acres, 8 * self.village.district_id.bigha_in_acres, 2)
         self.assertEqual(sess.state, 'done')
+
+    def test_read_back_and_change(self):
+        sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL3', 'phone': '+919822200003'})
+        sess._turn('start', b'')
+        audio = b'x' * 2000
+        self.heard = ['सुरेश यादव', 'गुलावट', 'रोटावेटर', '5 बीघा', 'परसों', 'गुलावट', 'रोटावेटर', '6 बीघा', 'कल', 'हाँ सही है']
+        self.assertEqual(sess._turn('name', audio)[1], 'village')        # a plain name is taken as it was heard
+        for step in ('village', 'machine', 'size'):
+            sess._turn(step, audio)
+        self.assertEqual(sess._turn('when', audio)[1], 'confirm')
+        self.assertEqual(sess._turn('confirm', b'', '9')[1], 'village')  # 9 = change: asked again
+        for step in ('village', 'machine', 'size'):
+            sess._turn(step, audio)
+        self.assertEqual(sess._turn('when', audio)[1], 'confirm')
+        self.assertEqual(sess._turn('confirm', audio)[1], 'finish')      # spoken 'हाँ' works like 8
+        a = sess._get('answers')
+        self.assertEqual(a['size']['value'], 6)
+        self.assertTrue(a['_confirmed'])
+
+    def test_unclear_answer_is_read_back(self):
+        sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL4', 'phone': '+919822200004'})
+        sess._turn('start', b'')
+        self.heard = ['राम', 'बाजार वाला गाँव']
+        sess._turn('name', b'x' * 2000)
+        said = []
+        with patch.object(type(sess), '_say', lambda s, *parts: said.append(' '.join(p for p in parts if p)) or b''):
+            sess._turn('village', b'x' * 2000)
+        self.assertIn('मैंने सुना: बाजार वाला गाँव', said[0])
 
     def test_known_farmer_skips_name(self):
         p = self.env['res.partner'].create({'name': 'Kailash', 'phone': '9822200002', 'is_farmer': True})
@@ -212,3 +241,55 @@ class TestDemoSafety(TransactionCase):
         self.assertEqual(len(c['weeks']), 10)
         self.assertIn('machines', c)
         self.assertIn('operators', c)
+
+
+@tagged('post_install', '-at_install', 'dharti')
+class TestOperatorAccess(TransactionCase):
+
+    def test_login_and_accept(self):
+        Emp = self.env['hr.employee']
+        e = Emp.create({'name': 'Test Chalak', 'is_dharti_operator': True})
+        made = e._dharti_make_logins('x-test-pass-1', demo=True)
+        self.assertEqual(made[0][1][:4], 'test')
+        self.assertTrue(e.user_id.has_group('dharti_rental.group_dharti_operator'))
+        self.assertEqual(e.user_id.action_id.id, self.env.ref('dharti_rental.action_my_jobs').id)
+        svc = self.env.ref('dharti_rental.svc_rotavator')
+        v = self.env['dharti.village'].search([], limit=1)
+        f = self.env['res.partner'].create({'name': 'Kisan T', 'phone': '+91 90000 77777', 'is_farmer': True,
+                                            'dharti_demo': True, 'dharti_village_id': v.id})
+        fld = self.env['dharti.field'].create({'farmer_id': f.id, 'village_id': v.id, 'entered_value': 2, 'entered_unit': 'acre'})
+        b = self.env['dharti.booking'].create({'farmer_id': f.id, 'field_id': fld.id, 'service_id': svc.id})
+        b.write({'state': 'scheduled', 'operator_id': e.id})
+        b.with_user(e.user_id).action_job_accept()
+        self.assertTrue(b.operator_accepted_at)
+
+
+@tagged('post_install', '-at_install', 'dharti')
+class TestTestPhone(TransactionCase):
+    """With one phone to test on, test mode sends everything there and says who it was for."""
+
+    def test_redirect(self):
+        ICP = self.env['ir.config_parameter'].sudo()
+        ICP.set_param('dharti.test_phone', '9811100000')
+        ICP.set_param('dharti.test_redirect', 'True')
+        Msg = self.env['dharti.message']
+        demo = self.env['res.partner'].create({'name': 'Demo Kisan', 'phone': '+91 90000 99998', 'is_farmer': True,
+                                               'dharti_demo': True})
+        self.assertEqual(Msg._dest_phone(demo.phone, True), '9811100000')
+        self.assertFalse(Msg.with_context(dharti_bulk=True)._dest_phone(demo.phone, True))  # no blasts from crons
+        self.assertFalse(Msg.with_context(dharti_demo_load=True)._dest_phone(demo.phone, True))
+        with patch.object(type(Msg), '_sms_ready', lambda s: True), \
+                patch.object(type(Msg), '_confirm_calls_ready', lambda s: False), \
+                patch.object(type(Msg), '_sms_send', lambda s, t: s.write({'state': 'sent'})):
+            m = Msg._send_template(demo, 'name_saved')
+        self.assertEqual(m.phone, '9811100000')
+        self.assertTrue(m.body.startswith('[टेस्ट: Demo Kisan]'))
+        ICP.set_param('dharti.test_redirect', 'False')
+        self.assertFalse(Msg._dest_phone(demo.phone, True))
+
+    def test_late_tool_search(self):
+        from odoo import fields as F
+        L = self.env['dharti.tool.loan']
+        real = L.search_count([('state', '=', 'out'), ('due_date', '<', F.Date.context_today(L))])
+        self.assertEqual(L.search_count([('is_late', '=', True)]), real)
+        self.assertEqual(L.search_count([('is_late', '=', False)]), L.search_count([]) - real)

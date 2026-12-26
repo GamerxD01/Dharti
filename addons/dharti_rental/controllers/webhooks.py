@@ -317,7 +317,7 @@ class DhartiWebhooks(http.Controller):
             partner = request.env['res.partner'].sudo()._dharti_find_by_phone(number)
             sess = Session.create({'call_sid': sid, 'phone': number, 'partner_id': partner.id or False})
         try:
-            wav, nxt = sess._turn(step, request.httprequest.get_data())
+            wav, nxt = sess._turn(step, request.httprequest.get_data(), kw.get('digit') or '')
         except Exception:
             _logger.exception("guided call %s failed at %s", sid, step)
             return Response('error', status=500)

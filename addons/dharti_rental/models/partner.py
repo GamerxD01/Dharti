@@ -139,6 +139,27 @@ class ResPartner(models.Model):
             'context': {'default_farmer_id': self.id},
         }
 
+    def action_dharti_call_dues(self):
+        """Dharti phones the farmer in Hindi about what they owe, and sends the same by SMS."""
+        Msg = self.env['dharti.message']
+        Move = self.env['account.move']
+        done = 0
+        for p in self:
+            bills = Move.search([('partner_id', '=', p.id), ('move_type', '=', 'out_invoice'), ('state', '=', 'posted'),
+                                 ('payment_state', 'in', ('not_paid', 'partial'))], order='invoice_date')
+            due = sum(bills.mapped('amount_residual'))
+            if due <= 0:
+                continue
+            msg = Msg._send_template(p, 'dues_call', extra={'amount': f"{due:.0f}",
+                                                           'invoice': ', '.join(bills.mapped('name')[:3])})
+            if msg and msg.state != 'demo':
+                done += 1
+                p.message_post(body=_("Dues call placed: ₹%s.", f"{due:.0f}"))
+        msg = (_("Calling %s farmer(s) about their dues.", done) if done else
+               _("Nobody was called: demo farmers are only called in test mode (Settings → Check messages)."))
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'type': 'success' if done else 'warning', 'message': msg}}
+
 
 class DhartiField(models.Model):
     _name = 'dharti.field'

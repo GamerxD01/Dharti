@@ -74,6 +74,18 @@ TEMPLATES = {
         'hi': "धरती एग्री रेंटल्स: {farmer} जी, {field} पर काम पूरा हुआ। {qty} {unit}। बिल जल्द भेजेंगे।",
         'en': "Dharti Agri Rentals: work on {field} is complete. {qty} {unit}. Bill to follow.",
     },
+    'dues_call': {
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, आपके ₹{amount} बाकी हैं (बिल {invoice})। नकद, UPI {upi} या *99# से भुगतान करें।",
+        'en': "Dharti Agri Rentals: {farmer}, ₹{amount} is due (bill {invoice}). Pay by cash, UPI {upi} or *99#.",
+    },
+    'op_accepted': {
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, ऑपरेटर {operator} ने आपका काम ले लिया है। वे {date} को {time} बजे {service} लेकर {field} पर आएँगे। उनका नंबर {op_phone}। नंबर {ref}।",
+        'en': "Dharti Agri Rentals: operator {operator} has taken your job. He comes with the {service} to {field} on {date} at {time}. His number {op_phone}. Ref {ref}.",
+    },
+    'op_assigned': {
+        'hi': "धरती: नया काम {ref}। {farmer}, {village}, {service}, {date} {time}। ऐप खोलकर स्वीकार करें: {app}",
+        'en': "Dharti: new job {ref}. {farmer}, {village}, {service}, {date} {time}. Open the app to accept: {app}",
+    },
     'billed': {
         'hi': "धरती एग्री रेंटल्स: बिल {invoice}, राशि ₹{amount}। नकद, UPI या फसल बिकने के बाद भुगतान करें। धन्यवाद।",
         'en': "Dharti Agri Rentals: bill {invoice}, amount ₹{amount}. Pay by cash, UPI or after the crop is sold.",
@@ -119,6 +131,9 @@ SMS_TEMPLATES = {'received': 'धरती: {ref} दर्ज। {service}, {ac
     'follow_up': 'धरती: पराली न जलाएं। {field} के लिए {service} चाहिए तो 1 भेजें।',
     'breakdown': 'धरती: मशीन खराब, {ref} में देरी। नया समय जल्द।',
     'reminder': 'धरती: ₹{amount} बाकी (बिल {invoice})। UPI {upi} या *99#',
+    'dues_call': 'धरती: ₹{amount} बाकी (बिल {invoice})। UPI {upi} या *99#',
+    'op_accepted': 'धरती: ऑपरेटर {operator} ({op_phone}) {date} {time} को {service} लेकर आएँगे। {ref}',
+    'op_assigned': 'धरती: नया काम {ref}, {farmer}, {village}, {service}, {date} {time}। स्वीकार करें: {app}',
     'tool_out': 'धरती: {tool} दिया, जमा ₹{deposit}। {due} तक लौटाएं।',
     'tool_late': 'धरती: {tool} {days} दिन देर। आज लौटाएं।',
     'tool_in': 'धरती: {tool} वापस। ₹{refund} जमा लौटाया।',
@@ -137,6 +152,10 @@ CALL_TEMPLATES = {
                 "{acres} एकड़, {village}। कतार में आपका नंबर {pos} है। मशीन का समय तय होते ही हम फिर से कॉल करेंगे। धन्यवाद।",
     'scheduled': "नमस्ते {farmer} जी। धरती एग्री रेंटल्स से बोल रहे हैं। आपकी {service} बुक हो गई है। "
                  "मशीन {spoken_date} को {spoken_time} आपके खेत पर पहुँचेगी। ऑपरेटर {operator} होंगे। धन्यवाद।",
+    'op_accepted': "नमस्ते {farmer} जी। धरती एग्री रेंटल्स से बोल रहे हैं। ऑपरेटर {operator} ने आपका काम ले लिया है। "
+                   "वे {spoken_date} को {spoken_time} {service} लेकर आपके खेत पर आएँगे। उनका नंबर आपको SMS में भेज दिया है। धन्यवाद।",
+    'dues_call': "नमस्ते {farmer} जी। धरती एग्री रेंटल्स से बोल रहे हैं। आपके {amount} रुपये बाकी हैं। "
+                 "फसल बिकने पर, नकद या UPI से भुगतान कर दीजिए। पूरी जानकारी SMS में भेज दी है। धन्यवाद।",
 }
 NAME_ASK = {'hi': "\nअपना नाम भेज दीजिए, जैसे: मेरा नाम रमेश पटेल है।",
             'en': "\nPlease send your name, e.g. My name is Ramesh Patel."}
@@ -258,7 +277,8 @@ class DhartiMessage(models.Model):
         vals = {'farmer': ((partner.dharti_name_hi or partner.name) if lang == 'hi' else partner.name) or '', 'ref': '', 'service': '', 'field': '', 'date': '', 'time': '',
                 'operator': '', 'pos': '', 'village': '', 'rain': '', 'qty': '', 'unit': '', 'amount': '',
                 'upi': self.env.company.l10n_in_upi_id or '-', 'pending': '-', 'tools': '-', 'invoice': '',
-                'acres': '', 'needed': '', 'heard': '', 'spoken_date': '', 'spoken_time': ''}
+                'acres': '', 'needed': '', 'heard': '', 'spoken_date': '', 'spoken_time': '', 'op_phone': '-',
+                'app': (self._param('public_url') or '').rstrip('/') + '/operator'}
         if booking:
             from .booking import to_ist
             svc = booking.service_id
@@ -266,6 +286,7 @@ class DhartiMessage(models.Model):
             vals.update({
                 'ref': booking.name, 'service': (svc.dharti_name_hi if lang == 'hi' and svc.dharti_name_hi else svc.name),
                 'field': booking.field_id.name or '', 'operator': booking.operator_id.name or '-',
+                'op_phone': booking.operator_id.mobile_phone or booking.operator_id.work_phone or '-',
                 'pos': booking.queue_position or '', 'village': booking.village_id.name or '',
                 'rain': booking.village_id.season_rain_mm, 'qty': booking.billable_qty,
                 'unit': unit_hi.get(svc.dharti_unit, '') if lang == 'hi' else (svc.dharti_unit or ''),
@@ -301,35 +322,86 @@ class DhartiMessage(models.Model):
         return 'sms'
 
     @api.model
+    def _test_phone(self):
+        """Test mode: every call and message goes to this one phone instead of the farmer's or operator's."""
+        return self._param('test_redirect') == 'True' and self._param('test_phone') or False
+
+    @api.model
+    def _dest_phone(self, phone, demo=False):
+        """Where a message for `phone` really goes, or False to only log it. Demo people have made-up numbers:
+        they are reached only in test mode, and never from a scheduled job or while the demo is being loaded."""
+        ctx = self.env.context
+        if ctx.get('dharti_demo_load'):
+            return False
+        test = self._test_phone()
+        if test:
+            return False if (demo and ctx.get('dharti_bulk')) else test
+        return False if demo else phone
+
+    def _test_prefix(self, partner):
+        return f"[टेस्ट: {partner.name}] " if self._test_phone() and partner else ''
+
+    @api.model
     def _send_template(self, partner, key, booking=None, extra=None):
         if not partner or not partner.phone:
             return False
-        if partner.dharti_demo:  # demo farmers have made-up numbers: log what would be said, send nothing
+        if not self._dest_phone(partner.phone, partner.dharti_demo):
+            # demo farmers have made-up numbers: log what would be said, send nothing
             return self.sudo().create({'direction': 'out', 'channel': 'sms', 'phone': partner.phone,
                                        'partner_id': partner.id, 'booking_id': booking.id if booking else False,
                                        'body': self._render(partner, key, booking=booking, extra=extra, channel='sms'),
                                        'state': 'demo', 'dharti_demo': True})
+        call = False
         if key in CALL_TEMPLATES and self._confirm_calls_ready():
             spoken = self._render(partner, key, booking=booking, extra=extra, channel='call')
             sms_text = self._render(partner, key, booking=booking, extra=extra, channel='sms')
-            msg = self._confirm_call(partner, spoken, sms_text, booking)
-            if msg:
-                return msg  # an unanswered call is followed by the SMS (status callback)
+            call = self._confirm_call(partner, spoken, sms_text, booking)
+        # the farmer always gets it in writing too, so they can read the details again later
         channel = self._channel_for(partner)
         wa_text = self._render(partner, key, booking=booking, extra=extra, channel='whatsapp')
         sms_text = self._render(partner, key, booking=booking, extra=extra, channel='sms')
-        return self._send(partner, wa_text if channel == 'whatsapp' else sms_text, booking=booking,
+        text = self._send(partner, wa_text if channel == 'whatsapp' else sms_text, booking=booking,
                           sms_text=sms_text, channel=channel)
+        if call:
+            if text:
+                call.fallback_id = text.id  # already sent in writing: an unanswered call sends nothing more
+            return call
+        return text
+
+    @api.model
+    def _send_operator(self, employee, key, booking):
+        """A short SMS to the operator (a new job to accept). Demo operators are reached only in test mode."""
+        phone = employee.mobile_phone or employee.work_phone
+        if not phone:
+            return False
+        contact = employee.work_contact_id
+        text = self._render(booking.farmer_id, key, booking=booking, channel='sms')
+        dest = self._dest_phone(phone, employee.dharti_demo)
+        vals = {'direction': 'out', 'channel': 'sms', 'phone': dest or phone, 'partner_id': contact.id or False,
+                'booking_id': booking.id, 'body': text}
+        if not dest:
+            return self.sudo().create(dict(vals, state='demo', dharti_demo=True))
+        if self._test_phone():
+            vals['body'] = text = f"[टेस्ट: ऑपरेटर {employee.name}] " + text
+        msg = self.sudo().create(dict(vals, state='new', sms_parts=sms_segments(text)))
+        try:
+            msg._sms_send(text)
+        except Exception as e:
+            msg.write({'state': 'failed', 'error': f"SMS: {e}"[:500]})
+        return msg
 
     @api.model
     def _send(self, partner, text, booking=None, sms_text=None, channel=None):
         """Send on the chosen channel, fall back to SMS, and log every attempt, sent or not."""
-        if getattr(partner, 'dharti_demo', False):
+        dest = self._dest_phone(partner.phone, getattr(partner, 'dharti_demo', False))
+        if not dest:
             return self.sudo().create({'direction': 'out', 'channel': 'sms', 'phone': partner.phone, 'partner_id': partner.id,
                                        'body': text, 'booking_id': booking.id if booking else False,
                                        'state': 'demo', 'dharti_demo': True})
+        prefix = self._test_prefix(partner)
+        text, sms_text = prefix + text, (prefix + sms_text) if sms_text else sms_text
         channel = channel or self._channel_for(partner)
-        msg = self.sudo().create({'direction': 'out', 'channel': channel, 'phone': partner.phone,
+        msg = self.sudo().create({'direction': 'out', 'channel': channel, 'phone': dest,
                                   'partner_id': partner.id, 'body': text, 'sms_fallback_text': sms_text or False,
                                   'booking_id': booking.id if booking else False, 'state': 'new'})
         errors = []
@@ -606,8 +678,11 @@ class DhartiMessage(models.Model):
     def _confirm_call(self, partner, spoken, sms_text, booking=None):
         """Phone the farmer and read the message in Hindi (said twice). Returns the logged call, or False
         if the call could not be placed, so the caller sends SMS instead."""
-        if getattr(partner, 'dharti_demo', False):
+        dest = self._dest_phone(partner.phone, getattr(partner, 'dharti_demo', False))
+        if not dest:
             return False
+        if dest != partner.phone:  # test mode: ring the test phone, keep the farmer on the record
+            self = self.with_context(dharti_dest_phone=dest)
         if self._param('confirm_call_via', 'exotel') == 'exotel':
             return self._exotel_confirm_call(partner, spoken, sms_text, booking)
         from xml.sax.saxutils import escape
@@ -615,11 +690,12 @@ class DhartiMessage(models.Model):
         attrs = f' language="hi-IN"' + (f' voice="{escape(voice)}"' if voice else '')
         twiml = (f'<Response><Pause length="1"/><Say{attrs}>{escape(spoken)}</Say><Pause length="1"/>'
                  f'<Say{attrs}>फिर से सुनिए। {escape(spoken)}</Say></Response>')
-        msg = self.sudo().create({'direction': 'out', 'channel': 'voice', 'kind': 'call', 'phone': partner.phone,
+        phone = self.env.context.get('dharti_dest_phone') or partner.phone
+        msg = self.sudo().create({'direction': 'out', 'channel': 'voice', 'kind': 'call', 'phone': phone,
                                   'partner_id': partner.id, 'body': spoken, 'sms_fallback_text': sms_text,
                                   'booking_id': booking.id if booking else False, 'state': 'new'})
         sid = self._param('voice_account_sid')
-        data = {'To': '+' + _wa_number(partner.phone), 'From': self._param('confirm_call_from'), 'Twiml': twiml}
+        data = {'To': '+' + _wa_number(phone), 'From': self._param('confirm_call_from'), 'Twiml': twiml}
         public, token = self._param('public_url').rstrip('/'), self._param('hook_token')
         if public and token:
             data.update({'StatusCallback': f"{public}/dharti/hook/twilio/confirm-call?token={token}",
@@ -639,7 +715,8 @@ class DhartiMessage(models.Model):
     def _exotel_confirm_call(self, partner, spoken, sms_text, booking=None):
         """Exotel rings the farmer from the ExoPhone and runs the confirm flow (Voicebot applet); the voicebot
         service fetches this message's Sarvam audio by the call's SID and plays it."""
-        msg = self.sudo().create({'direction': 'out', 'channel': 'voice', 'kind': 'call', 'phone': partner.phone,
+        phone = self.env.context.get('dharti_dest_phone') or partner.phone
+        msg = self.sudo().create({'direction': 'out', 'channel': 'voice', 'kind': 'call', 'phone': phone,
                                   'partner_id': partner.id or False, 'body': spoken, 'sms_fallback_text': sms_text,
                                   'booking_id': booking.id if booking else False, 'state': 'new'})
         try:
@@ -649,7 +726,7 @@ class DhartiMessage(models.Model):
                 'res_model': 'dharti.message', 'res_id': msg.id})
             sid, host = self._param('exotel_sid'), self._param('exotel_host', 'api.exotel.com')
             dash = 'my.in.exotel.com' if host.startswith('api.in.') else 'my.exotel.com'
-            data = {'From': '0' + phone_key(partner.phone), 'CallerId': self._param('exotel_number'),
+            data = {'From': '0' + phone_key(phone), 'CallerId': self._param('exotel_number'),
                     'Url': f"http://{dash}/{sid}/exoml/start_voice/{self._param('exotel_confirm_flow_id')}",
                     'CallType': 'trans', 'CustomField': f"dharti:{msg.id}"}
             public, token = self._param('public_url').rstrip('/'), self._param('hook_token')

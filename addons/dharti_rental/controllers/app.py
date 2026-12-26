@@ -21,10 +21,17 @@ def _b64(data_url):
 class DhartiOperatorApp(http.Controller):
 
     def _operator(self):
-        emp = request.env['hr.employee'].sudo().search([('user_id', '=', request.env.uid)], limit=1)
-        if not emp or not emp.is_dharti_operator:
-            raise AccessError(_("This login is not linked to an operator."))
-        return emp
+        Emp = request.env['hr.employee'].sudo()
+        emp = Emp.search([('user_id', '=', request.env.uid)], limit=1)
+        if emp and emp.is_dharti_operator:
+            return emp
+        # the owner or office can open the app as any operator, to show it or to fill it in for them
+        as_id = request.session.get('dharti_as')
+        if as_id and request.env.user.has_group('dharti_rental.group_dharti_staff'):
+            emp = Emp.browse(int(as_id)).exists()
+            if emp and emp.is_dharti_operator:
+                return emp
+        raise AccessError(_("This login is not linked to an operator."))
 
     def _job(self, job_id):
         op = self._operator()
@@ -43,6 +50,8 @@ class DhartiOperatorApp(http.Controller):
             'told': f"{f.entered_value:g} {({'bigha': 'बीघा', 'acre': 'एकड़', 'hectare': 'हेक्टेयर'}).get(f.entered_unit, '')}",
             'lat': f.latitude or b.village_id.latitude or None, 'lon': f.longitude or b.village_id.longitude or None,
             'service': b.service_id.name, 'service_hi': b.service_id.dharti_name_hi or b.service_id.name,
+            'accepted': bool(b.operator_accepted_at),
+            'told_en': f"{f.entered_value:g} {f.entered_unit or ''}",
             'unit': b.service_unit, 'rate': b.unit_price,
             'machines': [{'id': m.id, 'name': m.name, 'hours': m.dharti_engine_hours} for m in b.equipment_ids],
             'start': start.strftime('%H:%M') if start else '', 'date': start.strftime('%d %b') if start else '',
@@ -55,13 +64,26 @@ class DhartiOperatorApp(http.Controller):
         }
 
     # ------------------------------------------------------------------ shell, manifest, service worker
+    @http.route(['/operator', '/dharti/operator'], type='http', auth='public')
+    def operator_entry(self, **kw):
+        """Short link for operators: sign in, then the job app."""
+        if request.env.user._is_public():
+            return request.redirect('/web/login?redirect=/dharti/app')
+        return request.redirect('/dharti/app')
+
     @http.route('/dharti/app', type='http', auth='user')
     def app(self, **kw):
+        staff = request.env.user.has_group('dharti_rental.group_dharti_staff')
+        if 'as' in kw and staff:
+            request.session['dharti_as'] = int(kw['as']) if str(kw['as']).isdigit() else False
         try:
             op = self._operator()
         except AccessError:
-            return request.render('dharti_rental.app_not_operator', {})
-        return request.render('dharti_rental.operator_app', {'operator': op})
+            ops = request.env['hr.employee'].sudo().search([('is_dharti_operator', '=', True)], order='name') if staff else []
+            return request.render('dharti_rental.app_not_operator', {'operators': ops, 'staff': staff})
+        lang = 'en' if (request.env.user.lang or '').startswith('en') else 'hi'
+        preview = staff and op.user_id != request.env.user
+        return request.render('dharti_rental.operator_app', {'operator': op, 'lang': lang, 'preview': preview})
 
     @http.route('/dharti/app/sw.js', type='http', auth='public')
     def service_worker(self):
@@ -92,6 +114,13 @@ class DhartiOperatorApp(http.Controller):
             order='start_dt', limit=30)
         return {'operator': op.name, 'jobs': [self._serialize(j) for j in jobs],
                 'server_time': fields.Datetime.now().isoformat()}
+
+    @http.route('/dharti/api/job/<int:job_id>/accept', type='jsonrpc', auth='user')
+    def job_accept(self, job_id, client_id=None):
+        job = self._job(job_id)
+        if job.state == 'scheduled' and not job.operator_accepted_at:
+            job.job_accept()
+        return self._serialize(job)
 
     @http.route('/dharti/api/job/<int:job_id>/start', type='jsonrpc', auth='user')
     def job_start(self, job_id, hour_meter, photo=None, client_id=None):

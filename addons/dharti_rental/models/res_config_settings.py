@@ -67,6 +67,10 @@ class ResConfigSettings(models.TransientModel):
                                     help="e.g. https://abc.trycloudflare.com - where Twilio and Meta reach this server.")
 
 
+    dharti_test_redirect = fields.Boolean(
+        'Test mode: send everything to the test phone', config_parameter='dharti.test_redirect',
+        help="Every call, SMS and WhatsApp, to farmers, demo farmers and operators, goes to the test phone instead, "
+             "with the real person's name at the start. Scheduled reminders never go to demo farmers.")
     dharti_test_phone = fields.Char('Test phone number', config_parameter='dharti.test_phone',
                                     help="Your own number, to check SMS and WhatsApp from here.")
 

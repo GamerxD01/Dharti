@@ -13,7 +13,9 @@
                 <link rel="stylesheet" href="/dharti_rental/static/src/app/app.css"/>
             </head>
             <body>
-                <div id="app" t-att-data-operator="operator.name"/>
+                <div t-if="preview" class="preview-bar">Owner view: you are seeing <b t-esc="operator.name"/>'s app ·
+                    <a href="/dharti/app?as=0">pick another operator</a></div>
+                <div id="app" t-att-data-operator="operator.name" t-att-data-lang="lang" t-att-data-op="operator.id"/>
                 <noscript>JavaScript चालू करें।</noscript>
                 <script src="/dharti_rental/static/src/app/app.js"/>
             </body>
@@ -30,9 +32,21 @@
             </head>
             <body>
                 <main class="empty">
-                    <h1>यह लॉगिन किसी ऑपरेटर से जुड़ा नहीं है</h1>
-                    <p>Office: open Employees, set this user on the operator and tick "Machine operator".</p>
-                    <a class="btn" href="/web/session/logout?redirect=/dharti/app">दूसरे लॉगिन से आएं</a>
+                    <t t-if="staff and operators">
+                        <h1>Open the app as an operator</h1>
+                        <p>You are signed in as the owner. Pick an operator to see and use their phone app.
+                           Everything done here shows in the office straight away.</p>
+                        <ul class="op-pick">
+                            <li t-foreach="operators" t-as="o"><a class="btn ghost" t-att-href="'/dharti/app?as=%s' % o.id">
+                                <t t-esc="o.name"/><small t-if="o.user_id"> · login <t t-esc="o.user_id.login"/></small></a></li>
+                        </ul>
+                        <p class="muted">Or sign in with an operator's own login at <b>/operator</b>.</p>
+                    </t>
+                    <t t-else="">
+                        <h1>यह लॉगिन किसी ऑपरेटर से जुड़ा नहीं है</h1>
+                        <p>This login is not linked to an operator. Office: open Setup → Operators and set this user on the operator.</p>
+                    </t>
+                    <a class="btn" href="/web/session/logout?redirect=/operator">Sign in as an operator · दूसरे लॉगिन से आएं</a>
                 </main>
             </body>
         </html>

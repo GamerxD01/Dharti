@@ -17,6 +17,7 @@ from .booking import IST, to_utc_naive
 
 _logger = logging.getLogger(__name__)
 _PAYS = []
+OPERATOR_PASSWORD = 'dharti2026'  # demo operator logins only; removed with the demo season
 
 FIRST_M = ['Ramesh', 'Suresh', 'Mahesh', 'Dinesh', 'Rajesh', 'Mukesh', 'Rakesh', 'Ganesh', 'Kailash', 'Prakash',
            'Mohan', 'Sohan', 'Gopal', 'Hari', 'Shankar', 'Balram', 'Jagdish', 'Narayan', 'Bhagirath', 'Laxman',
@@ -135,6 +136,7 @@ class DhartiDemo(models.AbstractModel):
             Emp.create({'name': name, 'is_dharti_operator': True, 'dharti_kind_ids': kinds, 'dharti_hourly_rate': rate,
                         'is_dharti_mechanic': i == 3, 'mobile_phone': f'+91 90000 {90000 + i:05d}', 'dharti_demo': True})
         operators = Emp.search([('is_dharti_operator', '=', True)])
+        operators._dharti_make_logins(OPERATOR_PASSWORD, demo=True)
 
         # --- groups and farmers
         groups = env['dharti.farmer.group']
@@ -283,6 +285,8 @@ class DhartiDemo(models.AbstractModel):
                 b.write({'state': 'scheduled', 'start_dt': s_dt, 'end_dt': e_dt, 'operator_id': op.id,
                          'equipment_ids': [(6, 0, [m.id for m in chosen])], 'travel_minutes': travel,
                          'travel_source': 'osrm'})
+                if day <= today or rng.random() < 0.6:  # upcoming jobs: some not yet accepted by the operator
+                    b.operator_accepted_at = min(asked + timedelta(hours=rng.randint(1, 20)), s_dt)
                 self._demo_message_in(b, channel, rng)
                 created |= b
                 now_utc = fields.Datetime.now()
@@ -634,13 +638,17 @@ class DhartiDemo(models.AbstractModel):
         partners.write({'dharti_group_id': False})
         partners.unlink()
         groups.unlink()
+        demo_users = env['res.users'].with_context(active_test=False).search([('dharti_demo', '=', True)])
+        env['hr.employee'].search([('user_id', 'in', demo_users.ids)]).write({'user_id': False})
+        for u in demo_users:
+            u.write({'active': False, 'login': f'removed-{u.id}-{u.login}'})
         emps = env['hr.employee'].search([('dharti_demo', '=', True)])
         contacts = emps.work_contact_id
         env['maintenance.equipment'].search([('dharti_current_operator_id', 'in', emps.ids)]).write(
             {'dharti_current_operator_id': False})
         env['dharti.booking'].search([('operator_pref_id', 'in', emps.ids)]).write({'operator_pref_id': False})
         emps.unlink()
-        contacts.exists().unlink()
+        contacts.exists().with_context(active_test=False).filtered(lambda c: not c.user_ids).unlink()
         restore = json.loads(env['ir.config_parameter'].sudo().get_param('dharti.demo_restore') or '{}')
         Eq = env['maintenance.equipment']
         for mid, hours in (restore.get('engine') or {}).items():
@@ -656,3 +664,8 @@ class DhartiDemo(models.AbstractModel):
             self._ref('svc_straw_reaper').lst_price = restore['straw_rate']
         env['ir.config_parameter'].sudo().set_param('dharti.demo_restore', False)
         return True
+
+
+class ResUsers(models.Model):
+    _name = 'res.users'
+    _inherit = ['res.users', 'dharti.demo.mixin']

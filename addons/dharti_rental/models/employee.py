@@ -29,6 +29,23 @@ class HrEmployee(models.Model):
         emps._dharti_operator_home()
         return emps
 
+    def _dharti_make_logins(self, password, demo=False):
+        """A login for each operator that has none: first name (plus a number if taken), one shared password."""
+        Users = self.env['res.users'].sudo().with_context(no_reset_password=True)
+        group = self.env.ref('dharti_rental.group_dharti_operator')
+        made = []
+        for e in self.filtered(lambda x: x.is_dharti_operator and not x.user_id):
+            words = [w for w in (e.name or '').split() if not w.isupper()] or (e.name or 'operator').split()
+            base = ''.join(ch for ch in words[0].lower() if ch.isalnum()) or 'operator'
+            login, n = base, 2
+            while Users.with_context(active_test=False).search_count([('login', '=', login)]):
+                login, n = f'{base}{n}', n + 1
+            u = Users.create({'name': e.name, 'login': login, 'password': password,
+                              'group_ids': [(6, 0, [group.id])], 'dharti_demo': demo})
+            e.user_id = u
+            made.append((e.name, login))
+        return made
+
     def _dharti_operator_home(self):
         """An operator who logs in lands on their own jobs and gets the operator role, not the Discuss page."""
         action = self.env.ref('dharti_rental.action_my_jobs', raise_if_not_found=False)

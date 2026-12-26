@@ -66,6 +66,14 @@ async def send_audio(ws, sid, pcm):
                                       'media': {'payload': base64.b64encode(part).decode()}}))
 
 
+async def clear_audio(ws, sid):
+    """Stop what we were still playing (Exotel's 'clear' event), e.g. when the caller pressed a key."""
+    try:
+        await ws.send_str(json.dumps({'event': 'clear', 'stream_sid': sid}))
+    except Exception:
+        pass
+
+
 async def post_to_odoo(token, caller, call_sid, pcm):
     params = {'token': token, 'from': caller, 'sid': call_sid}
     async with ClientSession(timeout=ClientTimeout(total=150)) as s:
@@ -124,15 +132,40 @@ async def drain(q, seconds):
     return True
 
 
+async def drain_keys(q, seconds):
+    """Like drain, but a key pressed while we speak is kept (a farmer may press 8 before the question ends).
+    Returns (alive, digit)."""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        try:
+            ev = await asyncio.wait_for(q.get(), timeout=left)
+        except asyncio.TimeoutError:
+            break
+        if ev.get('event') == 'stop':
+            return False, ''
+        if ev.get('event') == 'dtmf':
+            d = str((ev.get('dtmf') or {}).get('digit') or '')
+            if d and d != '#':
+                return True, d
+    return True, ''
+
+
+ANSWER_MIN_RMS = 280          # quiet voices on a phone line still pass
+ANSWER_NOISE_FACTOR = 2.5     # speech is this much louder than the room
+PRE_ROLL_FRAMES = 15          # keep 300 ms before speech starts, so the first syllable is not cut
+
+
 async def record(q):
-    """One answer: from first speech to a short pause. None if the caller hung up."""
+    """One answer: from first speech to a short pause, or a key press. Returns (pcm, digit);
+    None if the caller hung up. Any key ends the answer and is passed on (8 = yes, 9 = change)."""
     pcm, speech, quiet_ms, noise = bytearray(), False, 0, None
+    pre = []
     started = time.monotonic()
     while True:
         elapsed = time.monotonic() - started
         if (speech and quiet_ms >= ANSWER_SILENCE_END_MS) or elapsed > ANSWER_MAX_SECONDS or \
                 (not speech and elapsed > ANSWER_NO_SPEECH_SECONDS):
-            return bytes(pcm)
+            return bytes(pcm), ''
         try:
             ev = await asyncio.wait_for(q.get(), timeout=1)
         except asyncio.TimeoutError:
@@ -140,24 +173,30 @@ async def record(q):
         kind = ev.get('event')
         if kind == 'stop':
             return None
-        if kind == 'dtmf' and (ev.get('dtmf') or {}).get('digit') == '#':
-            return bytes(pcm)
+        if kind == 'dtmf':
+            digit = str((ev.get('dtmf') or {}).get('digit') or '')
+            return bytes(pcm), ('' if digit == '#' else digit)
         if kind != 'media':
             continue
         frame = base64.b64decode((ev.get('media') or {}).get('payload') or b'')
         level = rms(frame)
         noise = level if noise is None else noise
-        if level > max(MIN_RMS, noise * 3):
+        if level > max(ANSWER_MIN_RMS, noise * ANSWER_NOISE_FACTOR):
+            if not speech:
+                pcm += b''.join(pre)
             speech, quiet_ms = True, 0
         else:
             noise = noise * 0.95 + level * 0.05
             quiet_ms += FRAME_MS
         if speech:
             pcm += frame
+        else:
+            pre.append(frame)
+            del pre[:-PRE_ROLL_FRAMES]
 
 
-async def turn(session, token, caller, call_sid, step, pcm):
-    params = {'token': token, 'from': caller, 'sid': call_sid, 'step': step}
+async def turn(session, token, caller, call_sid, step, pcm, digit=''):
+    params = {'token': token, 'from': caller, 'sid': call_sid, 'step': step, 'digit': digit}
     body = to_wav(pcm) if pcm else b''
     async with session.post(f'{ODOO}/dharti/hook/voicebot/turn', params=params, data=body,
                             headers={'Content-Type': 'audio/wav'}) as r:
@@ -168,23 +207,30 @@ async def turn(session, token, caller, call_sid, step, pcm):
 
 
 async def guided(ws, q, token, sid, caller, call_sid):
-    step, answer, nxt = 'start', b'', 'done'
+    step, answer, digit, nxt = 'start', b'', '', 'done'
     async with ClientSession(timeout=ClientTimeout(total=60)) as s:
         while True:
-            wav, nxt = await turn(s, token, caller, call_sid, step, answer)
+            wav, nxt = await turn(s, token, caller, call_sid, step, answer, digit)
+            early = ''
             if wav:
                 pcm = wav_to_pcm(wav)
                 await send_audio(ws, sid, pcm)
-                if not await drain(q, len(pcm) / (RATE * 2) + 0.3):
+                alive, early = await drain_keys(q, len(pcm) / (RATE * 2) + 0.3)
+                if not alive:
                     break  # hung up while we were speaking
             if nxt in ('finish', 'done'):
                 break
+            if early:  # a key pressed during the question answers it
+                answer, digit, step = b'', early, nxt
+                await clear_audio(ws, sid)
+                continue
             await send_audio(ws, sid, BEEP)
             if not await drain(q, len(BEEP) / (RATE * 2) + 0.15):
                 break
-            answer = await record(q)
-            if answer is None:
+            got = await record(q)
+            if got is None:
                 break
+            answer, digit = got
             step = nxt
         await ws.close()
         if nxt == 'finish' or step != 'start':

@@ -249,3 +249,15 @@ body.board { padding: 24px; max-width: 1200px; margin: 0 auto; }
 .ledger .row.none::before { display: none; }
 .ledger.wide .row { grid-template-columns: 150px 1fr 1fr auto; }
 .ledger.wide .row::before { left: 158px; }
+
+/* language switch, new-job tag, owner preview */
+.top-r { display: flex; align-items: center; gap: 10px; }
+.lang { display: inline-flex; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; overflow: hidden; }
+.lang button { background: transparent; color: inherit; border: 0; padding: 6px 10px; font: inherit; font-size: 14px; min-height: 36px; cursor: pointer; }
+.lang button.on { background: #F3EEE3; color: #1E1A15; font-weight: 600; }
+.tag.new { background: #8A4B2A; color: #fff; }
+.preview-bar { background: #FFF4D6; color: #5A4300; font-size: 14px; padding: 8px 16px; border-bottom: 1px solid #E8D59B; }
+.preview-bar a { color: #8A4B2A; font-weight: 600; }
+.op-pick { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; text-align: left; }
+.op-pick .btn { display: block; width: 100%; text-align: left; }
+.op-pick small { color: #7A6A5C; font-weight: 400; }

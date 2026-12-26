@@ -104,9 +104,13 @@ class DhartiToolLoan(models.Model):
     def _search_is_late(self, operator, value):
         today = fields.Date.context_today(self)
         late = [('state', '=', 'out'), ('due_date', '<', today)]
-        if (operator == '=' and value) or (operator == '!=' and not value):
-            return late
-        return ['!', '&'] + late
+        # Odoo 19 hands over ('in', [True]) / ('not in', [True]) for boolean searches
+        if operator in ('in', 'not in'):
+            want = True in (value or [])
+            positive = want if operator == 'in' else not want
+        else:
+            positive = bool(value) if operator == '=' else not value
+        return late if positive else ['!', '&'] + late
 
     def action_check_in(self):
         for l in self:

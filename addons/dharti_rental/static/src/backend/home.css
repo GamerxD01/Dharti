@@ -125,3 +125,9 @@ a.dh-btn.ghost:hover { color: var(--ink); }
 .o_dharti_home .dh-hb-val { font-size: 13px; font-weight: 600; min-width: 74px; text-align: right; }
 .o_dharti_home .dh-chart-more { margin-top: 10px; }
 @media (max-width: 860px) { .o_dharti_home .dh-charts { grid-template-columns: 1fr; } }
+
+.dh-figures-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 860px) { .dh-figures-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.o_dharti_home .dh-fig.profit strong { color: #3F6B2A; }
+.o_dharti_home .dh-acc { display: block; font-size: 11.5px; color: #9A5B12; margin-top: 2px; }
+.o_dharti_home .dh-acc.yes { color: #3F6B2A; }

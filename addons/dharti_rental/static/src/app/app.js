@@ -17,6 +17,62 @@
   const UNIT = { hour: "घंटे", acre: "एकड़", day: "दिन" };
   const IDLE_REASONS = ["गीली मिट्टी में फँसा", "किसान ने रोका", "रास्ता / गाड़ी नहीं पहुँची", "अन्य"];
 
+  /* English for every Hindi phrase on screen. The app is written in Hindi; in English mode each render is
+     passed through this table (longest phrase first), so a new Hindi string never breaks, it just stays Hindi. */
+  const EN = {
+    "गीली मिट्टी में फँसा": "Stuck in wet soil", "किसान ने रोका": "Farmer stopped it", "रास्ता / गाड़ी नहीं पहुँची": "Road / vehicle didn't reach", "अन्य": "Other",
+    "रुका हुआ है, दोबारा चलने पर दबाएं": "Stopped. Press again when running", "मशीन रुकी / फँसी? यहाँ दबाएं": "Machine stopped or stuck? Press here",
+    "कोड किसान के फ़ोन पर भेजा": "Code sent to the farmer's phone", "कोड नहीं गया, हस्ताक्षर करवाएं": "Code not sent, take a signature",
+    "ऑफ़लाइन हैं: कोड नहीं जा सकता, किसान से हस्ताक्षर करवाएं।": "Offline: the code can't be sent, take the farmer's signature.",
+    "रुका हुआ समय बिल में नहीं जुड़ता, जब तक मालिक तय न करे।": "Stopped time is not billed unless the owner decides.",
+    "मैकेनिक और इंतज़ार कर रहे किसानों को तुरंत संदेश जाएगा।": "The mechanic and waiting farmers are told straight away.",
+    "कोड लिखें या किसान से हस्ताक्षर करवाएं": "Enter the code or take the farmer's signature",
+    "बिल ऑफ़िस से किसान के फ़ोन पर जाएगा।": "The office sends the bill to the farmer's phone.",
+    "ऑफ़िस से काम मिलते ही यहाँ दिखेगा।": "Jobs from the office show up here.",
+    "या किसान यहाँ हस्ताक्षर करें": "or the farmer signs here", "फिर से नापें": "Measure again", "नापना शुरू": "Start measuring",
+    "से कम है। फिर भी आगे बढ़ें?": "is lower than the last reading. Go ahead anyway?",
+    "ट्रैक्टर का घंटा मीटर (अभी)": "Tractor hour meter (now)", "या उससे ज़्यादा होना चाहिए": "or more",
+    "तैयार खेत की फ़ोटो (ज़रूरी)": "Photo of the finished field (required)", "कम से कम 3 कोनों पर चलें": "Walk at least 3 corners",
+    "किसान सहमत, काम बंद करें": "Farmer agrees, close the job", "किसान के फ़ोन पर आया कोड": "Code on the farmer's phone",
+    "फिर भेजें": "Send again", "कोड भेजें": "Send code", "तैयार खेत की फ़ोटो लें": "Take a photo of the finished field",
+    "खेती की मशीन किराये पर GST नहीं लगता।": "No GST on hiring farm machinery.", "कितने एकड़ हुए, लिखें": "Enter the acres done",
+    "काम शुरू करने से पहले": "Before you start", "पुष्टि बाकी": "To confirm", "चालू": "Running", "रुका समय (नहीं जुड़ा)": "Stopped time (not billed)",
+    "काम पूरा, बिल दिखाएं": "Work done, show the bill", "खेत की सीमा पर चलें": "Walk the field boundary",
+    "जैसे: बेल्ट टूट गया": "e.g. belt snapped", "कितना खेत हुआ (एकड़)": "Area done (acres)", "फ़ोन में जगह कम है": "Phone storage is full",
+    "किसान ने बताया था": "Farmer said", "मीटर की फ़ोटो (अब)": "Meter photo (now)", "अभी कोई काम नहीं": "No jobs right now",
+    "काम खत्म होने पर": "When the work is done", "किसान को दिखाएं": "Show the farmer", "क्या हुआ, लिखें": "Write what happened",
+    "फ़ोटो नहीं खुली": "Photo didn't open", "ऑफ़िस को खबर दी": "Office told", "नेटवर्क नहीं है": "No network",
+    "घंटा मीटर लिखें": "Enter the hour meter", "पर्ची की फ़ोटो": "Receipt photo", "किसान की सहमति": "Farmer's agreement",
+    "काम शुरू करें": "Start the job", "सूची पर लौटें": "Back to the list", "घंटा मीटर (अब)": "Hour meter (now)",
+    "मीटर की फ़ोटो": "Meter photo", "रास्ता देखें": "Directions", "पिछली रीडिंग": "Last reading", "यही एकड़ लें": "Use these acres",
+    "काम बंद हुआ": "Job closed", "खेत की सीमा": "Field boundary", "कौन सी मशीन": "Which machine", "भेज रहे हैं…": "Sending…",
+    "धरती ऑपरेटर": "Dharti operator", "इस फ़ोन में GPS नहीं है": "This phone has no GPS", "काम के चरण": "Job steps",
+    "लीटर लिखें": "Enter litres", "से ज़्यादा": "or more", "ताज़ा करें": "Refresh", "प्रति लीटर": "per litre", "डीज़ल दर्ज": "Diesel saved",
+    "घंटा मीटर": "Hour meter", "आज के काम": "My jobs", "शुरू मीटर": "Start meter", "डीज़ल भरा": "Diesel filled", "मशीन खराब": "Machine broke down",
+    "काम पूरा": "Job done", "काम शुरू": "Job started", "क्या हुआ": "What happened", "वैकल्पिक": "optional", "कॉल करें": "Call",
+    "रहने दें": "Cancel", "मिटाएं": "Clear", "रुकावट": "Stoppage", "रुकें": "Stop", "भेजें": "Send", "बताया": "Told", "बिंदु": "points",
+    "‹ सूची": "‹ List", "सूची": "List", "वापस": "Back", "घंटे": "hours", "लीटर": "Litres", "बाकी": "pending", "ऑनलाइन": "Online", "ऑफ़लाइन": "Offline",
+    "मीटर": "Meter", "एकड़": "acres", "पूरा": "Done", "कारण": "Reason", "मि.": "min", "सेव": "Save", "कुल": "Total", "दिन": "days",
+    "दर": "Rate", "ए.": "ac", "शुरू": "Start", "खेत में": "In field", "पुष्टि": "Confirm",
+    "काम स्वीकार करें": "Accept the job", "स्वीकार किया": "Accepted", "नया काम": "New job", "काम स्वीकार हुआ, ऑफ़िस को पता चल गया": "Accepted. The office can see it.",
+    "स्वीकार करने के बाद मीटर लिखकर काम शुरू करें।": "After accepting, enter the meter and start the job.",
+  };
+  const EN_KEYS = Object.keys(EN).sort((a, b) => b.length - a.length);
+  const EN_RE = new RegExp(EN_KEYS.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
+  let lang = (() => { try { return localStorage.getItem("dharti.lang") || $app.dataset.lang || "hi"; } catch { return $app.dataset.lang || "hi"; } })();
+  const tr = (s) => (lang === "en" && s ? String(s).replace(EN_RE, (m) => EN[m]) : s);
+  function localize(root) {
+    document.documentElement.lang = lang;
+    if (lang !== "en") return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (/[\u0900-\u097F]/.test(n.nodeValue)) n.nodeValue = tr(n.nodeValue);
+    root.querySelectorAll("[placeholder],[aria-label]").forEach((el) => {
+      for (const a of ["placeholder", "aria-label"]) if (el.hasAttribute(a)) el.setAttribute(a, tr(el.getAttribute(a)));
+    });
+  }
+  const svc = (j) => (lang === "en" ? j.service : j.service_hi);
+  const told = (j) => (lang === "en" ? (j.told_en || j.told) : j.told);
+
   const state = {
     operator: $app.dataset.operator || "",
     jobs: LS.get("jobs", []),
@@ -120,7 +176,7 @@
   function toast(text, bad = false) {
     let el = document.querySelector(".toast");
     if (!el) { el = document.createElement("div"); el.className = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
-    el.textContent = text; el.classList.toggle("bad", bad);
+    el.textContent = tr(text); el.classList.toggle("bad", bad);
     requestAnimationFrame(() => el.classList.add("show"));
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
   }
@@ -192,34 +248,39 @@
     if (!el) return;
     const n = state.queue.length;
     el.className = "sync" + (state.syncing ? " busy" : state.online ? "" : " off");
-    el.innerHTML = `<i></i>${state.syncing ? "भेज रहे हैं…" : state.online ? (n ? n + " बाकी" : "ऑनलाइन") : "ऑफ़लाइन" + (n ? " · " + n + " बाकी" : "")}`;
+    el.innerHTML = `<i></i>${tr(state.syncing ? "भेज रहे हैं…" : state.online ? (n ? n + " बाकी" : "ऑनलाइन") : "ऑफ़लाइन" + (n ? " · " + n + " बाकी" : ""))}`;
   }
 
   function topBar(back) {
     return `<header class="top">
       ${back ? `<button class="back" data-act="home" aria-label="वापस">‹ सूची</button>` : `<div class="who"><small>धरती ऑपरेटर</small><strong>${esc(state.operator)}</strong></div>`}
-      <span class="sync"></span></header>`;
+      <span class="top-r"><span class="sync"></span>
+        <span class="lang" role="group" aria-label="Language">
+          <button data-act="lang" data-lang="en" class="${lang === "en" ? "on" : ""}">EN</button><button data-act="lang" data-lang="hi" class="${lang === "hi" ? "on" : ""}">हिं</button>
+        </span></span></header>`;
   }
 
   function render() {
     if (state.view === "job" && getJob(state.jobId)) renderJob(getJob(state.jobId));
     else { state.view = "list"; renderList(); }
+    localize($app);
     renderSync();
   }
 
   function renderList() {
-    const today = new Date().toLocaleDateString("hi-IN", { weekday: "long", day: "numeric", month: "long" });
+    const today = new Date().toLocaleDateString(lang === "en" ? "en-IN" : "hi-IN", { weekday: "long", day: "numeric", month: "long" });
     const order = { in_progress: 0, scheduled: 1, done: 2 };
     const jobs = [...state.jobs].sort((a, b) => (order[a.state] - order[b.state]) || a.start_iso.localeCompare(b.start_iso));
     const tag = (j) => j.state === "in_progress" ? `<span class="tag live">${j.ended ? "पुष्टि बाकी" : "चालू"}</span>`
-      : j.state === "done" ? `<span class="tag done">पूरा</span>` : `<span class="tag">${esc(j.date)}</span>`;
+      : j.state === "done" ? `<span class="tag done">पूरा</span>`
+      : !j.accepted ? `<span class="tag new">नया काम</span>` : `<span class="tag">${esc(j.date)}</span>`;
     $app.innerHTML = `${topBar(false)}
       <main class="page">
         <div class="day-head"><h1>आज के काम</h1><span>${esc(today)}</span></div>
         ${jobs.length ? `<ul class="ledger-list">${jobs.map((j) => `
           <li><button class="job-row" data-open="${j.id}">
             <span class="time">${esc(j.start)}<small>${esc(j.date)}</small></span>
-            <span class="what"><strong>${esc(j.farmer)}</strong><span>${esc(j.service_hi)} · ${esc(j.village)} · ${esc(j.told)}</span></span>
+            <span class="what"><strong>${esc(j.farmer)}</strong><span>${esc(svc(j))} · ${esc(j.village)} · ${esc(told(j))}</span></span>
             ${tag(j)}
           </button></li>`).join("")}</ul>`
         : `<div class="empty"><h1>अभी कोई काम नहीं</h1><p>ऑफ़िस से काम मिलते ही यहाँ दिखेगा।</p></div>`}
@@ -232,9 +293,9 @@
     return `<section class="job-head">
       <h1>${esc(j.farmer)}</h1>
       <div class="meta">
-        <span><b>${esc(j.service_hi)}</b></span>
+        <span><b>${esc(svc(j))}</b></span>
         <span>${esc(j.village)} · ${esc(j.field)}</span>
-        <span>बताया: <b class="mono">${esc(j.told)}</b> = <b class="mono">${fmt(j.acres, 2)}</b> एकड़</span>
+        <span>बताया: <b class="mono">${esc(told(j))}</b> = <b class="mono">${fmt(j.acres, 2)}</b> एकड़</span>
         <span>${esc(j.machines.map((m) => m.name).join(" + "))}</span>
       </div>
       <div class="meta">
@@ -272,7 +333,9 @@
           <input id="ms" inputmode="decimal" data-d="meterStart" value="${esc(d.meterStart ?? "")}" placeholder="${fmt(lastHours)}">
           <div class="hint">पिछली रीडिंग: <span class="mono">${fmt(lastHours)}</span></div></div>
         <div class="field">${photoSlot("meterStartPhoto", "मीटर की फ़ोटो", d.meterStartPhoto)}</div></section>`;
-      dock = `<button class="btn" data-act="start">काम शुरू करें</button>`;
+      dock = j.accepted ? `<button class="btn" data-act="start">काम शुरू करें</button>`
+        : `<button class="btn" data-act="accept">काम स्वीकार करें</button>`;
+      if (!j.accepted) body = `<section class="section"><p class="hint" style="margin:0">स्वीकार करने के बाद मीटर लिखकर काम शुरू करें।</p></section>` + body;
     } else if (j.state === "in_progress" && !j.ended) {
       const idle = idleMinutes(d), running = !!d.idleSince;
       const pts = state.walk?.jobId === j.id ? state.walk.points : d.walkPoints || [];
@@ -390,6 +453,15 @@
 
   const actions = {
     home() { state.view = "list"; render(); },
+    lang(_j, el) {
+      lang = el?.dataset.lang || (lang === "en" ? "hi" : "en");
+      try { localStorage.setItem("dharti.lang", lang); } catch {}
+      render();
+    },
+    accept(j) {
+      enqueue(j.id, `/dharti/api/job/${j.id}/accept`, { client_id: uid() }, { accepted: true });
+      toast("काम स्वीकार हुआ, ऑफ़िस को पता चल गया");
+    },
     refresh() { loadJobs(); flush(); },
 
     start(j) {
@@ -397,7 +469,7 @@
       const meter = num(d.meterStart);
       if (meter == null) return toast("घंटा मीटर लिखें", true);
       const lastHours = Math.max(0, ...j.machines.map((m) => m.hours || 0));
-      if (meter + 0.05 < lastHours && !confirm(`मीटर ${fmt(lastHours)} से कम है। फिर भी आगे बढ़ें?`)) return;
+      if (meter + 0.05 < lastHours && !confirm(tr(`मीटर ${fmt(lastHours)} से कम है। फिर भी आगे बढ़ें?`))) return;
       enqueue(j.id, `/dharti/api/job/${j.id}/start`, { hour_meter: meter, photo: d.meterStartPhoto || null },
         { state: "in_progress", meter_start: meter, started_local: Date.now() });
       toast("काम शुरू");
@@ -525,6 +597,7 @@
     bg.className = "sheet-bg";
     bg.innerHTML = `<div class="sheet-panel" role="dialog" aria-modal="true">${html}</div>`;
     document.body.appendChild(bg);
+    localize(bg);
     const panel = bg.firstElementChild;
     const close = () => bg.remove();
     bg.addEventListener("click", async (e) => {
@@ -546,7 +619,7 @@
     const open = e.target.closest("[data-open]");
     if (open) { state.view = "job"; state.jobId = +open.dataset.open; window.scrollTo(0, 0); render(); return; }
     const act = e.target.closest("[data-act]");
-    if (act && actions[act.dataset.act]) { e.preventDefault(); actions[act.dataset.act](getJob(state.jobId)); }
+    if (act && actions[act.dataset.act]) { e.preventDefault(); actions[act.dataset.act](getJob(state.jobId), act); }
   });
   $app.addEventListener("input", (e) => {
     if (e.target.dataset.d && state.jobId) { const d = draft(state.jobId); d[e.target.dataset.d] = e.target.value; saveDraft(state.jobId, d); }

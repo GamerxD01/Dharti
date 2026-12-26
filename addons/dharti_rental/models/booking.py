@@ -133,6 +133,8 @@ class DhartiBooking(models.Model):
 
     # Field record (filled by the operator on the phone)
     job_started_at = fields.Datetime(readonly=True)
+    operator_accepted_at = fields.Datetime('Operator accepted', readonly=True, tracking=True, copy=False,
+                                           help="When the operator said yes to this job on their phone.")
     job_ended_at = fields.Datetime(readonly=True)
     hour_meter_start = fields.Float(digits=(10, 1), tracking=True)
     hour_meter_end = fields.Float(digits=(10, 1), tracking=True)
@@ -404,6 +406,8 @@ class DhartiBooking(models.Model):
             slot = b._find_slot()
             b._reserve(slot)
             b._send_farmer('scheduled')
+            if b.operator_id:
+                self.env['dharti.message']._send_operator(b.operator_id, 'op_assigned', b)
         return True
 
     def _reserve(self, slot):
@@ -481,6 +485,21 @@ class DhartiBooking(models.Model):
                 'target': 'new', 'context': {'default_booking_id': self.id}}
 
     # ------------------------------------------------------------------ field job
+    def job_accept(self):
+        """The operator says yes to a scheduled job; the office sees it on the job, Home and the board."""
+        for b in self:
+            if b.state != 'scheduled':
+                raise UserError(_("Job %s is not scheduled.", b.name))
+            if not b.operator_accepted_at:
+                b.operator_accepted_at = fields.Datetime.now()
+                b.message_post(body=_("Accepted by %s.", b.operator_id.name or self.env.user.name))
+                b._send_farmer('op_accepted')  # call + SMS: who is coming, when, and their number
+        return True
+
+    def action_job_accept(self):
+        self.check_access('write')
+        return self.sudo().job_accept()
+
     def job_start(self, hour_meter, photo=None):
         self.ensure_one()
         if self.state != 'scheduled':

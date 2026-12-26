@@ -22,6 +22,9 @@ const WORDS = {
         late_title: "Tools not returned", late: (d) => `${d} day${d === 1 ? "" : "s"} late`,
         emi_title: "Loan payments this week", emi_in: (d) => d === 0 ? "today" : `in ${d} day${d === 1 ? "" : "s"}`,
         today_jobs: "Today's jobs", no_jobs: "No jobs today.",
+        owe_title: "Owe the most", owe_since: (d) => `unpaid since ${d}`, call_dues: "Dharti calls them",
+        profit: "Profit, last 10 weeks", profit_sub: (b) => `after pay, diesel, parts · billed ${b}`,
+        accepted: "Operator accepted", not_accepted: "Not accepted yet",
         money_title: "Money, last 10 weeks", billed: "Billed", got: "Collected", profit_title: "What each machine leaves after costs",
         profit_note: "Earned minus operator pay, diesel and parts", op_title: "Work brought in by each operator",
         jobs_n: (n) => `${n} jobs`, hrs: "h", left: "left", all_reports: "Open earnings report",
@@ -54,6 +57,9 @@ const WORDS = {
         late_title: "औज़ार वापस नहीं आए", late: (d) => `${d} दिन देर`,
         emi_title: "इस हफ़्ते की किस्तें", emi_in: (d) => d === 0 ? "आज" : `${d} दिन में`,
         today_jobs: "आज के काम", no_jobs: "आज कोई काम नहीं।",
+        owe_title: "सबसे ज़्यादा बाकी", owe_since: (d) => `${d} से बाकी`, call_dues: "धरती से कॉल कराएँ",
+        profit: "मुनाफ़ा, पिछले 10 हफ़्ते", profit_sub: (b) => `मज़दूरी, डीज़ल, पुर्ज़े घटाकर · बिल ${b}`,
+        accepted: "ड्राइवर ने माना", not_accepted: "अभी माना नहीं",
         money_title: "पैसा, पिछले 10 हफ़्ते", billed: "बिल बने", got: "पैसा मिला", profit_title: "हर मशीन से ख़र्च के बाद कितना बचा",
         profit_note: "कमाई में से ड्राइवर का पैसा, डीज़ल और पुर्ज़े घटाकर", op_title: "हर ड्राइवर ने कितना काम किया",
         jobs_n: (n) => `${n} काम`, hrs: "घं", left: "बचा", all_reports: "पूरी कमाई रिपोर्ट",
@@ -117,7 +123,7 @@ class OwnerHome extends Component {
 
   <t t-if="state.d">
     <t t-set="d" t-value="state.d"/>
-    <div class="dh-figures dh-figures-3">
+    <div class="dh-figures dh-figures-4">
       <button class="dh-fig" t-on-click="() => this.open('dharti_rental.action_booking_queue')">
         <span t-esc="w.waiting"/><strong class="dh-num" t-esc="d.queue_count"/>
       </button>
@@ -127,6 +133,10 @@ class OwnerHome extends Component {
       <button class="dh-fig owed" t-on-click="() => this.open('dharti_rental.action_farmer_bills')">
         <span t-esc="w.owed"/><strong class="dh-num" t-esc="inr(d.owed)"/>
         <small t-if="d.owed_farmers" t-esc="w.from_n(d.owed_farmers)"/>
+      </button>
+      <button class="dh-fig profit" t-on-click="() => this.open('dharti_rental.action_owner_board')">
+        <span t-esc="w.profit"/><strong class="dh-num" t-esc="inr(d.charts.total_profit)"/>
+        <small t-esc="w.profit_sub(inr(d.charts.total_billed))"/>
       </button>
     </div>
 
@@ -291,6 +301,20 @@ class OwnerHome extends Component {
         </li>
       </t>
 
+      <t t-foreach="d.owers" t-as="o" t-key="'owe' + o.id">
+        <li>
+          <div class="dh-todo-k warn" t-if="o_first" t-esc="w.owe_title"/>
+          <div class="dh-todo-k" t-else=""/>
+          <div class="dh-todo-body"><div class="dh-todo-main"><strong t-esc="o.name"/><t t-if="o.village">, <t t-esc="o.village"/></t>
+            <span class="dh-dot">·</span><span class="dh-num" t-esc="inr(o.due)"/></div>
+            <small t-if="o.since" t-esc="w.owe_since(day(o.since))"/></div>
+          <div class="dh-todo-act">
+            <button class="dh-btn" t-on-click="() => this.run('res.partner', 'action_dharti_call_dues', [o.id])" t-esc="w.call_dues"/>
+            <a class="dh-btn ghost" t-if="o.phone" t-att-href="'tel:+91' + o.phone" t-esc="w.call"/>
+          </div>
+        </li>
+      </t>
+
       <t t-foreach="d.emis" t-as="e" t-key="'emi' + e.id">
         <li>
           <div class="dh-todo-k" t-if="e_first" t-esc="w.emi_title"/>
@@ -312,7 +336,8 @@ class OwnerHome extends Component {
             <td><strong t-esc="j.farmer"/><small t-esc="j.village"/></td>
             <td><t t-esc="j.service"/><small t-esc="j.machines"/></td>
             <td><t t-esc="j.operator"/></td>
-            <td><span t-att-class="'dh-state s-' + j.state" t-esc="w.st[j.state] or j.state"/></td>
+            <td><span t-att-class="'dh-state s-' + j.state" t-esc="w.st[j.state] or j.state"/>
+              <small t-if="j.state === 'scheduled'" t-att-class="j.accepted ? 'dh-acc yes' : 'dh-acc'" t-esc="j.accepted ? w.accepted : w.not_accepted"/></td>
           </tr>
         </tbody>
       </table>
@@ -358,7 +383,7 @@ class OwnerHome extends Component {
     get hasWork() {
         const d = this.state.d;
         return d.next || d.messages.length || d.no_name.length || d.to_bill.length || d.down.length || d.service_due.length
-            || d.late_tools.length || d.emis.length;
+            || d.late_tools.length || d.emis.length || (d.owers || []).length;
     }
 
     async load() {

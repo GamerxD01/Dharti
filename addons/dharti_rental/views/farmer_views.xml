@@ -9,6 +9,8 @@
                 <header invisible="not is_farmer">
                     <button name="action_dharti_call_now" type="object" string="Call farmer now" class="btn-primary"
                             help="Twilio calls the farmer, plays a Hindi prompt and records their request."/>
+                    <button name="action_dharti_call_dues" type="object" string="Call about dues"
+                            help="Dharti phones the farmer in Hindi about what they owe and sends the same by SMS."/>
                 </header>
             </xpath>
             <xpath expr="//div[@name='button_box']" position="inside">

@@ -4,7 +4,7 @@
         <field name="name">Dharti: check season rain per village</field>
         <field name="model_id" ref="model_dharti_village"/>
         <field name="state">code</field>
-        <field name="code">model._cron_check_rain()</field>
+        <field name="code">model.with_context(dharti_bulk=True)._cron_check_rain()</field>
         <field name="interval_number">6</field>
         <field name="interval_type">hours</field>
     </record>
@@ -12,7 +12,7 @@
         <field name="name">Dharti: open service requests by engine hours</field>
         <field name="model_id" ref="maintenance.model_maintenance_equipment"/>
         <field name="state">code</field>
-        <field name="code">model._cron_service_due()</field>
+        <field name="code">model.with_context(dharti_bulk=True)._cron_service_due()</field>
         <field name="interval_number">1</field>
         <field name="interval_type">days</field>
     </record>
@@ -20,7 +20,7 @@
         <field name="name">Dharti: remind farmers holding tools late</field>
         <field name="model_id" ref="model_dharti_tool_loan"/>
         <field name="state">code</field>
-        <field name="code">model._cron_late_tools()</field>
+        <field name="code">model.with_context(dharti_bulk=True)._cron_late_tools()</field>
         <field name="interval_number">1</field>
         <field name="interval_type">days</field>
     </record>
@@ -28,7 +28,7 @@
         <field name="name">Dharti: weekly payment reminders</field>
         <field name="model_id" ref="account.model_account_move"/>
         <field name="state">code</field>
-        <field name="code">model._cron_dharti_reminders()</field>
+        <field name="code">model.with_context(dharti_bulk=True)._cron_dharti_reminders()</field>
         <field name="interval_number">1</field>
         <field name="interval_type">days</field>
     </record>

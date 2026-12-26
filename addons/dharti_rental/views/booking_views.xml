@@ -95,6 +95,7 @@
                                     <field name="operator_pref_id" invisible="state != 'request' or not service_needs_operator"
                                            options="{'no_create': True}" placeholder="Any free operator"/>
                                     <field name="operator_id" readonly="1" invisible="state == 'request'"/>
+                                    <field name="operator_accepted_at" invisible="state == 'request' or not operator_accepted_at"/>
                                 </group>
                             </group>
                             <field name="allocation_ids" readonly="1">
@@ -220,6 +221,8 @@
                 <field name="job_ended_at" column_invisible="1"/>
                 <field name="state" widget="badge" decoration-primary="state == 'scheduled'" decoration-warning="state == 'in_progress'"
                        decoration-success="state == 'done'"/>
+                <field name="operator_accepted_at" column_invisible="1"/>
+                <button name="action_job_accept" type="object" string="Accept" class="btn-secondary" invisible="state != 'scheduled' or operator_accepted_at"/>
                 <button name="action_job_start_entry" type="object" string="Start job" class="btn-primary" invisible="state != 'scheduled'"/>
                 <button name="action_job_finish_entry" type="object" string="Finish job" class="btn-primary"
                         invisible="state != 'in_progress' or job_ended_at"/>
@@ -235,6 +238,7 @@
                     quick_create="0" class="o_dharti_kanban">
                 <field name="state"/>
                 <field name="waiting_for_rain"/>
+                <field name="operator_accepted_at"/>
                 <templates>
                     <t t-name="card">
                         <div class="d-flex justify-content-between">
@@ -252,6 +256,8 @@
                             <field name="amount" widget="monetary" class="fw-bold" invisible="not amount"/>
                         </div>
                         <div t-if="record.waiting_for_rain.raw_value and record.state.raw_value == 'request'" class="small text-warning">Waiting for sowing rain</div>
+                        <div t-if="record.state.raw_value == 'scheduled'" t-att-class="'small ' + (record.operator_accepted_at.raw_value ? 'text-success' : 'text-muted')">
+                            <t t-if="record.operator_accepted_at.raw_value">✓ Operator accepted</t><t t-else="">Waiting for the operator to accept</t></div>
                     </t>
                 </templates>
             </kanban>

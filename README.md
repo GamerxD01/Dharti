@@ -14,7 +14,7 @@
   <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-1E1A15?style=flat-square">
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-2E5E4E?style=flat-square">
   <img alt="OWL" src="https://img.shields.io/badge/UI-OWL%20%2B%20QWeb-A8730C?style=flat-square">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-56%20passing-2E5E4E?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-61%20passing-2E5E4E?style=flat-square">
   <img alt="Languages" src="https://img.shields.io/badge/हिंदी%20%7C%20English-switch-8A4B2A?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-LGPL--3-4A433A?style=flat-square">
 </p>
@@ -114,6 +114,9 @@ as "Ramesh P." and phone numbers are never shown.
   today, one tractor overdue for service, a subsidy claim and an inbox of calls, WhatsApps and SMS.
   Demo farmers have made-up numbers and are **never** sent an SMS, WhatsApp or call: their messages are logged as
   *Demo farmer: not sent*. *Remove demo data* deletes all of it and puts engine hours, loans and prices back.
+- **Operator app.** `/operator` signs an operator in to a Hindi / English phone app: accept a job, start it with the
+  hour meter, finish it with photos, area and diesel, and get the farmer's OTP. The office sees each step live.
+- **One test phone.** Test mode sends every call and message to one phone, so a whole season can be shown with it.
 - **Real providers.** An Indian Exotel number answers calls, Meta's WhatsApp Cloud API delivers messages and voice notes,
   Sarvam turns Hindi speech into text and back, and Fast2SMS sends Unicode Hindi SMS. Real farmers and live calls work
   alongside the demo season.
@@ -136,7 +139,7 @@ The fleet, rates, operators and villages are loaded on install. Phone lines, Wha
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo \
   -d dharti -u dharti_rental --stop-after-init --no-http && docker compose restart odoo
 
-# run the 56 automated tests
+# run the 61 automated tests
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo \
   -d dharti -u dharti_rental --test-tags /dharti_rental --stop-after-init --no-http
 ```
@@ -151,7 +154,7 @@ addons/dharti_rental/
   static/src/    backend/ (Home, Machines, Day plan, Earnings, language switch)  app/ (operator PWA)
                  live/ (public page)  theme/ (Dharti colours on every Odoo screen)
   i18n/hi.po     Hindi for menus, fields and buttons
-  tests/         56 automated tests
+  tests/         61 automated tests
 voicebot/        WebSocket bridge: Exotel audio in, beep, voice detection, WAV to Odoo; plays confirmation calls
 docs/            TECHNICAL.md (why every choice) · SETUP.md (provider setup)
 TESTING.md       30 hands-on test steps mapped to the problem statement

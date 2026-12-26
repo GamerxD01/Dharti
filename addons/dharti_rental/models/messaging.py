@@ -272,7 +272,7 @@ class DhartiMessage(models.Model):
         ver = self._param('wa_version', 'v21.0')
         url = f"{GRAPH.format(ver=ver)}/{self._param('wa_phone_id')}/messages"
         to = _wa_number(self.phone)
-        if self._wa_in_session():
+        if self._wa_in_session() or self.env.context.get('dharti_wa_plain'):
             payload = {'messaging_product': 'whatsapp', 'to': to, 'type': 'text', 'text': {'body': text}}
         else:
             tpl = self._param('wa_template')

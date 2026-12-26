@@ -61,7 +61,8 @@ class ResConfigSettings(models.TransientModel):
         msg = Msg.create({'direction': 'out', 'channel': channel, 'kind': 'text', 'phone': phone,
                           'body': text, 'state': 'new'})
         try:
-            (msg._sms_send if channel == 'sms' else msg._wa_send)(text)
+            # the test sends a plain message and lets Meta decide: it works once you have messaged the number
+            (msg._sms_send if channel == 'sms' else msg.with_context(dharti_wa_plain=True)._wa_send)(text)
             kind, note = 'success', _("Sent to %(p)s. Check the phone; the Inbox has the log.", p=phone)
         except Exception as e:  # show the provider's own error text
             msg.write({'state': 'failed', 'error': str(e)[:500]})

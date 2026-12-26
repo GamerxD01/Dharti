@@ -1,0 +1,116 @@
+# Dharti Agri Rentals
+
+Booking-to-payment system for a farm machinery rental business, built as an Odoo 19 Community module.
+A farmer's WhatsApp voice note becomes a booking, the operator's phone records what was actually done,
+and the bill comes from that record.
+
+## What it does
+
+| Problem in the field | What the system does |
+|---|---|
+| Calls, missed calls and voice notes get forgotten | WhatsApp text and voice notes, SMS and missed calls all land in one inbox. Hindi or Hinglish text is read for machine, size, unit, crop, village and date, and becomes a draft booking. Anything unclear goes to "Needs staff" instead of being guessed. |
+| Bigha differs by district | Each district stores its own bigha size. Fields are saved once in acres and reused for returning farmers. |
+| One machine promised to two farmers | Every machine and operator reservation is a row protected by a PostgreSQL `EXCLUDE USING gist` constraint. Overlaps are refused by the database, even if two staff click at the same moment. |
+| Queue jumping | Requests are served oldest first. Moving one up needs a written reason, shown on the public board at `/dharti/queue`. |
+| Drive time between villages | Road time from the machine's last job (OSRM), with a straight-line fallback when offline. |
+| Operators on leave | Approved time off blocks the operator for the whole local day. |
+| 100 mm rain rule | Each village's season rain is pulled from Open-Meteo every 6 hours. Seed-drill requests wait until the village crosses its threshold, then farmers are told. |
+| Area and hours disputes | Operator app: hour meter with photos, area covered, optional GPS boundary walk, finished-field photo, stuck time (not billed unless the owner decides). The farmer confirms by OTP to their phone or by signing on the screen. Works offline. |
+| Diesel going missing | Every fill is logged against the machine and the job, with litres, price and hour meter. |
+| Tools kept late or returned broken | Check-out and check-in with condition and photos; only one holder at a time (database constraint). Late days are billed on their own line; damage is taken from the ₹1,000 deposit and the rest returned. Daily reminders for late tools. |
+| Missed services, snapped belts | Service due by engine hours (from operator readings). Breakdown opens an urgent repair, alerts the mechanic, tells waiting farmers, and moves their jobs to another machine. |
+| Stubble burning | When a harvest job closes, a straw reaper request is drafted and the farmer is asked to reply 1. |
+| Khata and dues | Tax-exempt bills (farm machine hire carries no GST) with a UPI scan-to-pay QR, "pay after mandi" due dates, weekly reminders. |
+| Owner's question | "Today" screen: billed, collected and owed for today / week / season; income, diesel, operator pay and busy % per machine; dues by village. Copy as text for WhatsApp, CSV, or print. Subsidy claims tracked separately. |
+
+Nothing is pre-filled. The only shipped data is Dharti's published rate card (Tractor + Rotavator ₹1,000/hour,
+Seed Drill ₹900/acre, Combine ₹2,000/acre, Small Tools ₹300/day with ₹1,000 deposit). The straw reaper has no
+published rate, so it starts at ₹0 until the owner sets it.
+
+## Run it on your laptop
+
+1. Install Docker Desktop.
+2. In this folder: `docker compose up -d`
+3. Open http://localhost:8069, create a database (Country: **India**, so Indian accounting and ₹ are used).
+4. Apps → remove the "Apps" filter → search **Dharti Agri Rentals** → Activate.
+5. Dharti → Setup:
+   - **Districts and bigha**: add your district and how many acres one local bigha is.
+   - **Villages**: add villages with latitude/longitude (needed for rain and drive time).
+   - **Add machines in bulk**: e.g. 8 tractors, 5 seed drills, 2 combines, 2 straw reapers, and your rotavators.
+   - **Services and rates**: set *Planning: hours per acre* for each service, and the straw reaper rate.
+6. Employees: add each operator, tick **Machine operator**, set pay per hour, and link a user with the
+   **Dharti Rentals / Operator** role. Operators open `http://<laptop-ip>:8069/dharti/app` on their phone
+   and can add it to the home screen.
+
+Run the tests: `docker compose run --rm odoo odoo -d <db> -u dharti_rental --test-tags /dharti_rental --stop-after-init`
+
+## Make the webhooks reachable (free tunnel)
+
+Meta and the SMS app must reach your laptop over HTTPS:
+
+```
+cloudflared tunnel --url http://localhost:8069
+```
+
+It prints a `https://….trycloudflare.com` address. Use it below as `YOUR-TUNNEL`. The address changes each time
+you restart cloudflared, so update the webhook URLs if you restart it.
+
+## WhatsApp Cloud API
+
+1. developers.facebook.com → My Apps → Create app → Business → add **WhatsApp**.
+2. WhatsApp → API Setup: copy the **Phone number ID** and a **temporary access token** (valid 24 h).
+   Add the phones you will demo with under "To" (the test number can only message verified numbers, up to 5).
+3. App settings → Basic: copy the **App secret**.
+4. In Odoo: Dharti → Setup → Settings → WhatsApp: paste the three values. Press **Generate tokens** to
+   create a verify token.
+5. Meta → WhatsApp → Configuration → Webhook: Callback URL `https://YOUR-TUNNEL/dharti/hook/whatsapp`,
+   Verify token = the one shown in Odoo. Then subscribe to **messages**.
+6. Send a text or voice note from a verified phone to the test number. It appears in Dharti → Bookings → Inbox.
+
+WhatsApp only allows free text within 24 hours of the farmer's last message. For messages outside that window,
+create a **Utility** template named `dharti_update` in Hindi with the body `धरती एग्री रेंटल्स: {{1}}`, wait for
+approval, and enter its name in Settings. Until then, those messages go by SMS.
+
+## SMS and missed calls (Android phone)
+
+1. Install **SMS Gateway for Android** (sms-gate.app) on a phone with a SIM. Choose Cloud or Local server and
+   note the username and password it shows.
+2. Odoo Settings → SMS gateway: URL `https://api.sms-gate.app/3rdparty/v1` (cloud) or `http://PHONE-IP:8080`
+   (local, same Wi-Fi), plus username and password. Set a signing key in the app and the same one in Odoo.
+3. Register the incoming-SMS webhook (cloud mode):
+   ```
+   curl -u USER:PASS -H "Content-Type: application/json" \
+     -d '{"url":"https://YOUR-TUNNEL/dharti/hook/sms","event":"sms:received"}' \
+     https://api.sms-gate.app/3rdparty/v1/webhooks
+   ```
+4. Missed calls: the SMS app does not report calls. Use a phone automation app (e.g. MacroDroid: trigger
+   *Call missed*, action *HTTP request* GET) to call
+   `https://YOUR-TUNNEL/dharti/hook/missed-call?token=TOKEN&from=[call_number]`, where TOKEN is the
+   missed-call token from Settings. Twilio/Exotel can call the same URL with `From`/`CallFrom`.
+
+## Hindi voice notes
+
+Create an API key at dashboard.sarvam.ai and paste it under Settings → Hindi voice notes. Voice notes are
+downloaded from WhatsApp, transcribed in Hindi, and read like text. If transcription fails, the note waits in
+the inbox with a "Transcribe again" button.
+
+## UPI on bills
+
+Settings → Payments: your UPI ID and payee name. Each bill shows a QR for the amount still owed.
+
+## Where things are
+
+```
+addons/dharti_rental/
+  models/booking.py      bookings, reservations with EXCLUDE constraints, slot finder, job record, billing
+  models/intake.py       Hindi / Hinglish message reading
+  models/messaging.py    WhatsApp Cloud API, SMS gateway, Sarvam, Hindi templates
+  models/village.py      districts, bigha, Open-Meteo rain gate
+  models/tool_loan.py    tools, deposits, late days
+  models/equipment.py    machines, engine-hour servicing, diesel
+  models/board.py        owner and machine board numbers
+  controllers/           operator app API, webhooks, public queue
+  static/src/app/        operator phone app (offline, service worker)
+  static/src/backend/    owner dashboard and machine board (OWL)
+  tests/                 automated tests
+```

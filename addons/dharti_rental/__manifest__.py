@@ -20,6 +20,7 @@ and WhatsApp / SMS intake in Hindi.
         'data/sequences.xml',
         'data/machine_kinds.xml',
         'data/services.xml',
+        'data/preload.xml',
         'data/crons.xml',
         'views/village_views.xml',
         'views/farmer_views.xml',

@@ -48,7 +48,6 @@
     <menuitem id="menu_people" name="Farmers" parent="menu_root" sequence="4">
         <menuitem id="menu_farmers" name="Farmers" action="action_farmer" sequence="1"/>
         <menuitem id="menu_groups" name="Groups" action="action_farmer_group" sequence="2"/>
-        <menuitem id="menu_villages" name="Villages" action="action_village" sequence="3"/>
     </menuitem>
     <menuitem id="menu_fleet" name="Fleet" parent="menu_root" sequence="5">
         <menuitem id="menu_machines" name="Machines" action="action_machines" sequence="1"/>
@@ -65,6 +64,7 @@
         <menuitem id="menu_settings" name="Settings" action="action_dharti_settings" sequence="1" groups="base.group_system"/>
         <menuitem id="menu_services" name="Services and rates" action="action_services" sequence="2"/>
         <menuitem id="menu_districts" name="Districts and bigha" action="action_district" sequence="3"/>
-        <menuitem id="menu_fleet_setup" name="Add machines in bulk" action="action_fleet_setup" sequence="4"/>
+        <menuitem id="menu_villages" name="Villages" action="action_village" sequence="4"/>
+        <menuitem id="menu_fleet_setup" name="Add machines in bulk" action="action_fleet_setup" sequence="5"/>
     </menuitem>
 </odoo>

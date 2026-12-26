@@ -1,6 +1,9 @@
 import secrets
 
-from odoo import fields, models
+import requests
+
+from odoo import _, fields, models
+from odoo.exceptions import UserError
 
 
 class ResConfigSettings(models.TransientModel):
@@ -40,3 +43,39 @@ class ResConfigSettings(models.TransientModel):
                                                          self.env['ir.config_parameter'].sudo().get_param(
                                                              'dharti.wa_verify_token') or secrets.token_urlsafe(18))
         return {'type': 'ir.actions.client', 'tag': 'reload'}
+
+    def action_dharti_twilio_connect(self):
+        """Point the Twilio number's incoming call and SMS webhooks at this server, through Twilio's API."""
+        self.execute()  # save what is on screen first
+        P = self.env['ir.config_parameter'].sudo()
+        sid, token = P.get_param('dharti.voice_account_sid'), P.get_param('dharti.voice_auth_token')
+        number = (P.get_param('dharti.voice_number') or '').replace(' ', '')
+        base = (P.get_param('dharti.public_url') or '').rstrip('/')
+        if not (sid and token and number and base):
+            raise UserError(_("Fill in the public URL, Twilio number, account SID and auth token, then press this again."))
+        hook = P.get_param('dharti.hook_token')
+        if not hook:
+            hook = secrets.token_urlsafe(24)
+            P.set_param('dharti.hook_token', hook)
+        api = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/IncomingPhoneNumbers"
+        try:
+            r = requests.get(f"{api}.json", params={'PhoneNumber': number}, auth=(sid, token), timeout=20)
+            if r.status_code == 401:
+                raise UserError(_("Twilio refused the account SID or auth token. Copy both again from the console home page."))
+            r.raise_for_status()
+            found = r.json().get('incoming_phone_numbers', [])
+            if not found:
+                every = requests.get(f"{api}.json", auth=(sid, token), timeout=20).json().get('incoming_phone_numbers', [])
+                owned = ", ".join(n['phone_number'] for n in every) or _("none")
+                raise UserError(_("%(n)s is not on this Twilio account. Numbers on it: %(o)s. "
+                                  "If none, claim the free trial number on the console home page.", n=number, o=owned))
+            pn = found[0]['sid']
+            u = requests.post(f"{api}/{pn}.json", auth=(sid, token), timeout=20, data={
+                'VoiceUrl': f"{base}/dharti/hook/voice/missed?token={hook}", 'VoiceMethod': 'POST',
+                'SmsUrl': f"{base}/dharti/hook/twilio/sms?token={hook}", 'SmsMethod': 'POST'})
+            u.raise_for_status()
+        except requests.RequestException as e:
+            raise UserError(_("Could not reach Twilio: %s", e)) from e
+        return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
+            'type': 'success', 'title': _("Twilio connected"), 'sticky': True,
+            'message': _("%(n)s now sends calls and SMS to %(b)s. Call it from a verified phone to test.", n=number, b=base)}}

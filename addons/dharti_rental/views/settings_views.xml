@@ -40,14 +40,15 @@
                         </setting>
                     </block>
                     <block title="Call and speak (keypad phones)">
-                        <setting string="Twilio voice" help="Missed calls are called back through Twilio so the farmer speaks the request for free. Incoming calls: set the number's 'A call comes in' webhook to https://YOUR-TUNNEL/dharti/hook/voice/answer?token=TOKEN (the missed-call token).">
+                        <setting string="Twilio voice" help="A farmer calls the Twilio number, Twilio rejects it so it costs nothing, and Dharti calls back to take the request by voice. Fill these in, then press Connect Twilio number.">
                             <div class="content-group">
                                 <div class="row mt8"><label class="col-lg-4" for="dharti_public_url"/><field name="dharti_public_url" class="col-lg-8" placeholder="https://abc.trycloudflare.com"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_voice_number"/><field name="dharti_voice_number" class="col-lg-8" placeholder="+1..."/></div>
                                 <div class="row mt8"><label class="col-lg-4" for="dharti_voice_account_sid"/><field name="dharti_voice_account_sid" class="col-lg-8"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_voice_auth_token"/><field name="dharti_voice_auth_token" password="True" class="col-lg-8"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_twilio_sms"/><field name="dharti_twilio_sms" class="col-lg-8"/></div>
-                                <div class="text-muted small mt8">Missed-call number: set the Twilio number's "A call comes in" to https://YOUR-TUNNEL/dharti/hook/voice/missed?token=TOKEN. Twilio rejects the call (caller not charged) and Dharti calls back. Incoming SMS: "A message comes in" to https://YOUR-TUNNEL/dharti/hook/twilio/sms?token=TOKEN.</div>
+                                <button name="action_dharti_twilio_connect" type="object" string="Connect Twilio number" class="btn btn-primary mt8"/>
+                                <div class="text-muted small mt8">The button sets both webhooks for you. By hand: missed-call number: set the Twilio number's "A call comes in" to https://YOUR-TUNNEL/dharti/hook/voice/missed?token=TOKEN. Twilio rejects the call (caller not charged) and Dharti calls back. Incoming SMS: "A message comes in" to https://YOUR-TUNNEL/dharti/hook/twilio/sms?token=TOKEN.</div>
                             </div>
                         </setting>
                     </block>

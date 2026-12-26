@@ -40,7 +40,7 @@ class DhartiOperatorApp(http.Controller):
             'id': b.id, 'ref': b.name, 'state': b.state,
             'farmer': b.farmer_id.name, 'phone': b.farmer_id.phone or '',
             'village': b.village_id.name or '', 'field': f.name, 'acres': round(f.area_acres, 2),
-            'told': f"{f.entered_value:g} {dict(f._fields['entered_unit'].selection).get(f.entered_unit, '')}",
+            'told': f"{f.entered_value:g} {({'bigha': 'बीघा', 'acre': 'एकड़', 'hectare': 'हेक्टेयर'}).get(f.entered_unit, '')}",
             'lat': f.latitude or b.village_id.latitude or None, 'lon': f.longitude or b.village_id.longitude or None,
             'service': b.service_id.name, 'service_hi': b.service_id.dharti_name_hi or b.service_id.name,
             'unit': b.service_unit, 'rate': b.unit_price,
@@ -51,6 +51,7 @@ class DhartiOperatorApp(http.Controller):
             'area_done': b.area_done_acres, 'idle': b.idle_minutes, 'idle_reason': b.idle_reason or '',
             'qty': b.billable_qty, 'amount': b.amount, 'ended': bool(b.job_ended_at),
             'confirmed': bool(b.farmer_confirmed_at), 'note': b.farmer_note or '',
+            'started_ms': int(b.job_started_at.replace(tzinfo=pytz.utc).timestamp() * 1000) if b.job_started_at else None,
         }
 
     # ------------------------------------------------------------------ shell, manifest, service worker

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <template id="operator_app" name="Dharti operator app">
-        <t t-out="'&lt;!DOCTYPE html&gt;'"/>
+    <template id="operator_app" name="Dharti operator app">&lt;!DOCTYPE html&gt;
         <html lang="hi">
             <head>
                 <meta charset="utf-8"/>
@@ -21,8 +20,7 @@
         </html>
     </template>
 
-    <template id="app_not_operator" name="Not an operator">
-        <t t-out="'&lt;!DOCTYPE html&gt;'"/>
+    <template id="app_not_operator" name="Not an operator">&lt;!DOCTYPE html&gt;
         <html lang="hi">
             <head>
                 <meta charset="utf-8"/>
@@ -40,8 +38,7 @@
         </html>
     </template>
 
-    <template id="public_queue" name="Dharti public queue">
-        <t t-out="'&lt;!DOCTYPE html&gt;'"/>
+    <template id="public_queue" name="Dharti public queue">&lt;!DOCTYPE html&gt;
         <html lang="hi">
             <head>
                 <meta charset="utf-8"/>

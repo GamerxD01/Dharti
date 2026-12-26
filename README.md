@@ -22,7 +22,8 @@
 <p align="center">
   <a href="docs/TECHNICAL.md"><b>How it is built</b></a> (<a href="docs/Dharti-Technical.pdf">PDF</a>) ·
   <a href="docs/SETUP.md"><b>Set it up</b></a> ·
-  <a href="TESTING.md"><b>Test every feature</b></a>
+  <a href="TESTING.md"><b>Test every feature</b></a> ·
+  <a href="docs/Dharti-Try-It.pdf"><b>Try it by phone</b></a>
 </p>
 
 ---

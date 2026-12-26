@@ -189,8 +189,11 @@ class DhartiBoard(models.AbstractModel):
                             'phone': phone_key(l.farmer_phone), 'days': (today - l.due_date).days} for l in late],
             'late_count': self.env['dharti.tool.loan'].search_count([('is_late', '=', True)]),
             'no_name': [{'id': p.id, 'phone': phone_key(p.phone), 'village': (((p.dharti_village_id.name_hi or p.dharti_village_id.name) if hi else p.dharti_village_id.name) or '')}
-                        for p in self.env['res.partner'].search([('is_farmer', '=', True), ('dharti_name_missing', '=', True)],
-                                                                limit=5, order='create_date desc')],
+                        for p in self.env['res.partner'].search([
+                            ('is_farmer', '=', True), ('dharti_name_missing', '=', True),
+                            # only farmers with something still going on; a cancelled request clears the row
+                            ('dharti_booking_ids.state', 'in', ('request', 'scheduled', 'in_progress', 'done'))],
+                            limit=5, order='create_date desc')],
             'emis': emis,
             'jobs': [{'id': b.id, 'time': to_ist(b.start_dt).strftime('%H:%M'), 'service': svc(b),
                       'farmer': b.farmer_id.name, 'village': village(b), 'state': b.state,

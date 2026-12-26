@@ -82,6 +82,10 @@ class TestFarmerName(TransactionCase):
         self.assertTrue(p.dharti_name_missing)
         self.assertNotIn('Farmer', self.sent[-1])  # the reply says किसान जी, not "Farmer 0002"
         self.assertIn(p.id, [f['id'] for f in self.env['dharti.board'].owner_home()['no_name']])
+        bookings = self.env['dharti.booking'].search([('farmer_id', '=', p.id)])
+        bookings.write({'state': 'cancelled'})
+        self.assertNotIn(p.id, [f['id'] for f in self.env['dharti.board'].owner_home()['no_name']])
+        bookings.write({'state': 'request'})
         m = self._in('Mohan Lal', '+919811100002')
         self.assertEqual(p.name, 'Mohan Lal')
         self.assertFalse(p.dharti_name_missing)

@@ -165,6 +165,45 @@ class DhartiWebhooks(http.Controller):
                                                          external_id=kw.get('MessageSid'))
         return self._twiml('')
 
+    # ------------------------------------------------------------------ WhatsApp through Twilio
+    @http.route('/dharti/hook/twilio/whatsapp', type='http', auth='public', methods=['POST'], csrf=False)
+    def twilio_whatsapp(self, **kw):
+        """Twilio posts each WhatsApp message here: From=whatsapp:+91..., Body, NumMedia, MediaUrl0."""
+        if not self._voice_ok(kw):
+            return Response('forbidden', status=403)
+        phone = (kw.get('From') or '').replace('whatsapp:', '')
+        if not phone:
+            return self._twiml('')
+        Msg = request.env['dharti.message'].sudo().with_context(dharti_profile_name=kw.get('ProfileName'))
+        sid = kw.get('MessageSid')
+        mtype = kw.get('MediaContentType0') or ''
+        if int(kw.get('NumMedia') or 0) and mtype.startswith('audio'):
+            try:
+                content, mimetype = Msg._download_recording(kw['MediaUrl0'])
+                Msg._ingest('whatsapp', phone, kind='audio', external_id=sid, audio=(content, mimetype))
+            except Exception:
+                _logger.exception("Twilio WhatsApp voice note %s could not be fetched", sid)
+                Msg._ingest('whatsapp', phone, body=f"Voice note could not be fetched: {kw.get('MediaUrl0')}",
+                            kind='other', external_id=sid)
+        elif int(kw.get('NumMedia') or 0) and not kw.get('Body'):
+            Msg._ingest('whatsapp', phone, body=f"[{mtype or 'media'}]", kind='other', external_id=sid)
+        else:
+            Msg._ingest('whatsapp', phone, body=kw.get('Body') or '', external_id=sid)
+        return self._twiml('')  # replies are sent through the API, not in this response
+
+    @http.route('/dharti/hook/twilio/whatsapp/status', type='http', auth='public', methods=['POST'], csrf=False)
+    def twilio_whatsapp_status(self, **kw):
+        if not self._voice_ok(kw):
+            return Response('forbidden', status=403)
+        out = request.env['dharti.message'].sudo().search(
+            [('channel', '=', 'whatsapp'), ('external_id', '=', kw.get('MessageSid'))], limit=1)
+        status = kw.get('MessageStatus')
+        if out and status in ('failed', 'undelivered'):
+            out._wa_delivery_failed(json.dumps({'code': kw.get('ErrorCode'), 'status': status}))
+        elif out and out.state != 'failed' and status in ('sent', 'delivered', 'read'):
+            out.state = 'sent'
+        return Response('ok', status=200)
+
     # ------------------------------------------------------------------ Exotel (Indian ExoPhone)
     @http.route('/dharti/hook/exotel/recorded', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
     def exotel_recorded(self, **kw):

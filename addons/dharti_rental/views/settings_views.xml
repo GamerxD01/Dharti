@@ -9,7 +9,13 @@
             <xpath expr="//form" position="inside">
                 <app data-string="Dharti Rentals" string="Dharti Rentals" name="dharti_rental" groups="base.group_system">
                     <block title="WhatsApp Cloud API">
-                        <setting string="Account" help="From Meta for Developers → your app → WhatsApp → API Setup.">
+                        <setting string="Provider" help="Meta needs a verified business to reply. Twilio works with your Twilio account: set its webhook to https://YOUR-TUNNEL/dharti/hook/twilio/whatsapp?token=TOKEN (the missed-call token).">
+                            <div class="content-group">
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_wa_provider"/><field name="dharti_wa_provider" class="col-lg-8"/></div>
+                                <div class="row" invisible="dharti_wa_provider != 'twilio'"><label class="col-lg-4" for="dharti_twilio_wa_from"/><field name="dharti_twilio_wa_from" class="col-lg-8" placeholder="+17372212163"/></div>
+                            </div>
+                        </setting>
+                        <setting string="Account" help="From Meta for Developers → your app → WhatsApp → API Setup." invisible="dharti_wa_provider == 'twilio'">
                             <div class="content-group">
                                 <div class="row mt8"><label class="col-lg-4" for="dharti_wa_phone_id"/><field name="dharti_wa_phone_id" class="col-lg-8"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_wa_token"/><field name="dharti_wa_token" password="True" class="col-lg-8"/></div>
@@ -20,7 +26,7 @@
                                         help="Subscribes the WhatsApp business account to this app, so incoming messages reach the webhook."/>
                             </div>
                         </setting>
-                        <setting string="Webhook" help="Callback URL: https://YOUR-TUNNEL/dharti/hook/whatsapp, subscribe to 'messages'.">
+                        <setting string="Webhook" help="Callback URL: https://YOUR-TUNNEL/dharti/hook/whatsapp, subscribe to 'messages'." invisible="dharti_wa_provider == 'twilio'">
                             <div class="content-group">
                                 <div class="row mt8"><label class="col-lg-4" for="dharti_wa_verify_token"/><field name="dharti_wa_verify_token" class="col-lg-8"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_wa_template"/><field name="dharti_wa_template" class="col-lg-8" placeholder="dharti_update"/></div>

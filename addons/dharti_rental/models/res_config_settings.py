@@ -15,6 +15,10 @@ class ResConfigSettings(models.TransientModel):
     dharti_wa_app_secret = fields.Char('Meta app secret', config_parameter='dharti.wa_app_secret')
     dharti_wa_template = fields.Char('Approved template name', config_parameter='dharti.wa_template')
     dharti_wa_template_lang = fields.Char('Template language', config_parameter='dharti.wa_template_lang', default='hi')
+    dharti_wa_provider = fields.Selection([('meta', 'Meta WhatsApp Cloud API'), ('twilio', 'Twilio WhatsApp')],
+                                          'WhatsApp through', config_parameter='dharti.wa_provider', default='meta')
+    dharti_twilio_wa_from = fields.Char('Twilio WhatsApp number', config_parameter='dharti.twilio_wa_from',
+                                        help="The sender on Twilio's 'Try out WhatsApp' page, e.g. +17372212163.")
     dharti_wa_waba_id = fields.Char('WhatsApp business account ID', config_parameter='dharti.wa_waba_id',
                                     help="'Messaging account ID' on Meta's API Setup page.")
     dharti_wa_version = fields.Char('Graph API version', config_parameter='dharti.wa_version', default='v21.0')

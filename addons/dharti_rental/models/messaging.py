@@ -165,7 +165,13 @@ class DhartiMessage(models.Model):
         return self.env['ir.config_parameter'].sudo().get_param(f'dharti.{key}', default)
 
     @api.model
+    def _wa_provider(self):
+        return self._param('wa_provider', 'meta')
+
+    @api.model
     def _wa_ready(self):
+        if self._wa_provider() == 'twilio':
+            return bool(self._param('voice_account_sid') and self._param('voice_auth_token') and self._param('twilio_wa_from'))
         return bool(self._param('wa_token') and self._param('wa_phone_id'))
 
     @api.model
@@ -289,6 +295,8 @@ class DhartiMessage(models.Model):
 
     def _wa_send(self, text):
         self.ensure_one()
+        if self._wa_provider() == 'twilio':
+            return self._twilio_wa_send(text)
         ver = self._param('wa_version', 'v21.0')
         url = f"{GRAPH.format(ver=ver)}/{self._param('wa_phone_id')}/messages"
         to = _wa_number(self.phone)
@@ -334,6 +342,24 @@ class DhartiMessage(models.Model):
         if r.status_code >= 300 or not data.get('return'):
             raise UserError(str(data.get('message') or r.text)[:500])
         self.write({'state': 'sent', 'external_id': data.get('request_id'), 'channel': 'sms'})
+
+    def _twilio_wa_send(self, text):
+        """WhatsApp through Twilio. Free text works inside the 24-hour window after the farmer writes;
+        outside it this raises, and _send falls back to SMS."""
+        if not (self._wa_in_session() or self.env.context.get('dharti_wa_plain')):
+            raise UserError(_("farmer has not messaged in 24 h (Twilio WhatsApp needs an approved template)"))
+        sid = self._param('voice_account_sid')
+        sender = self._param('twilio_wa_from').strip()
+        data = {'To': 'whatsapp:+' + _wa_number(self.phone), 'Body': text,
+                'From': sender if sender.startswith('whatsapp:') else 'whatsapp:' + sender}
+        public, token = self._param('public_url').rstrip('/'), self._param('hook_token')
+        if public and token:
+            data['StatusCallback'] = f"{public}/dharti/hook/twilio/whatsapp/status?token={token}"
+        r = requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json", timeout=20,
+                          auth=(sid, self._param('voice_auth_token')), data=data)
+        if r.status_code >= 300:
+            raise UserError(r.text[:500])
+        self.write({'state': 'sent', 'external_id': r.json().get('sid'), 'channel': 'whatsapp'})
 
     def _twilio_sms_send(self, text):
         sid = self._param('voice_account_sid')

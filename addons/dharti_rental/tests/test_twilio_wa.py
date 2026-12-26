@@ -33,11 +33,17 @@ class TestTwilioWhatsApp(HttpCase):
 
         class R:
             status_code = 201
-            def json(self): return {'sid': 'SMout1'}
+            def __init__(self, sid): self.sid = sid
+            def json(self): return {'sid': self.sid}
 
-        def fake_post(url, timeout=None, auth=None, data=None, **kw):
+        templates = []
+
+        def fake_post(url, timeout=None, auth=None, data=None, json=None, **kw):
+            if 'content.twilio.com' in url:
+                templates.append(json)
+                return R('HXdharti')
             sent.append(data)
-            return R()
+            return R('SMout1')
 
         params = {'From': 'whatsapp:+919888800000', 'Body': 'help', 'NumMedia': '0', 'MessageSid': 'SMin1'}
         self.assertEqual(self._post('/dharti/hook/twilio/whatsapp', params, sign=False).status_code, 403)
@@ -51,6 +57,10 @@ class TestTwilioWhatsApp(HttpCase):
         self.assertTrue(sent)
         self.assertEqual(sent[0]['To'], 'whatsapp:+919888800000')
         self.assertEqual(sent[0]['From'], 'whatsapp:+17372212163')
+        self.assertEqual(sent[0]['ContentSid'], 'HXdharti')  # template made once, text goes in {{1}}
+        self.assertIn('धरती', sent[0]['ContentVariables'])
+        self.assertEqual(len(templates), 1)
+        self.assertEqual(self.env['ir.config_parameter'].sudo().get_param('dharti.twilio_wa_content_sid'), 'HXdharti')
         out = self.env['dharti.message'].search([('external_id', '=', 'SMout1')])
         self.assertEqual(out.channel, 'whatsapp')
 

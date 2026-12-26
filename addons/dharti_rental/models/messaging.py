@@ -3,6 +3,7 @@ import threading
 import time
 import hashlib
 import hmac
+import json
 import re
 import logging
 from datetime import timedelta
@@ -351,8 +352,11 @@ class DhartiMessage(models.Model):
             raise UserError(_("farmer has not messaged in 24 h (Twilio WhatsApp needs an approved template)"))
         sid = self._param('voice_account_sid')
         sender = self._param('twilio_wa_from').strip()
-        data = {'To': 'whatsapp:+' + _wa_number(self.phone), 'Body': text,
-                'From': sender if sender.startswith('whatsapp:') else 'whatsapp:' + sender}
+        # Twilio's WhatsApp numbers send through a Content template; ours is one variable holding the whole text
+        data = {'To': 'whatsapp:+' + _wa_number(self.phone),
+                'From': sender if sender.startswith('whatsapp:') else 'whatsapp:' + sender,
+                'ContentSid': self._twilio_content_sid(),
+                'ContentVariables': json.dumps({'1': _wa_param(text)}, ensure_ascii=False)}
         public, token = self._param('public_url').rstrip('/'), self._param('hook_token')
         if public and token:
             data['StatusCallback'] = f"{public}/dharti/hook/twilio/whatsapp/status?token={token}"
@@ -361,6 +365,22 @@ class DhartiMessage(models.Model):
         if r.status_code >= 300:
             raise UserError(r.text[:500])
         self.write({'state': 'sent', 'external_id': r.json().get('sid'), 'channel': 'whatsapp'})
+
+    @api.model
+    def _twilio_content_sid(self):
+        """Create (once) a plain-text Content template '{{1}}' on the Twilio account and remember its SID."""
+        sid = self._param('twilio_wa_content_sid')
+        if sid:
+            return sid
+        acc, token = self._param('voice_account_sid'), self._param('voice_auth_token')
+        r = requests.post('https://content.twilio.com/v1/Content', auth=(acc, token), timeout=20, json={
+            'friendly_name': 'dharti_text', 'language': 'hi', 'variables': {'1': 'message'},
+            'types': {'twilio/text': {'body': '{{1}}'}}})
+        if r.status_code >= 300:
+            raise UserError(_("Twilio would not create the message template: %s", r.text[:400]))
+        sid = r.json()['sid']
+        self.env['ir.config_parameter'].sudo().set_param('dharti.twilio_wa_content_sid', sid)
+        return sid
 
     def _twilio_sms_send(self, text):
         sid = self._param('voice_account_sid')

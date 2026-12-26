@@ -1,7 +1,7 @@
 import re
 
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 UNITS = [('acre', 'Acre'), ('bigha', 'Bigha'), ('hectare', 'Hectare')]
 HECTARE_IN_ACRES = 2.47105
@@ -73,6 +73,23 @@ class ResPartner(models.Model):
         if not key:
             return self.browse()
         return self.search([('dharti_phone_key', '=', key)], order='is_farmer desc, id', limit=1)
+
+    def action_dharti_call_now(self):
+        """Phone the farmer through Twilio: Hindi prompt, they speak the request, it becomes a draft booking."""
+        self.ensure_one()
+        Msg = self.env['dharti.message']
+        if not self.phone:
+            raise UserError(_("This farmer has no phone number."))
+        if not Msg._voice_ready():
+            raise UserError(_("Set the Twilio account, number, public URL and token in Settings first."))
+        msg = Msg._twilio_callback(self.phone, self)
+        if not msg:
+            last = Msg.sudo().search([('direction', '=', 'out'), ('channel', '=', 'voice'),
+                                      ('phone', 'like', phone_key(self.phone))], limit=1)
+            raise UserError(last.error or _("A call to this number was placed in the last 10 minutes."))
+        return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
+            'type': 'success', 'title': _("Calling %s", self.name),
+            'message': _("When they finish speaking, the request appears in the Inbox and Queue.")}}
 
     def action_dharti_bookings(self):
         self.ensure_one()

@@ -67,8 +67,12 @@ class ResConfigSettings(models.TransientModel):
             if not found:
                 every = requests.get(f"{api}.json", auth=(sid, token), timeout=20).json().get('incoming_phone_numbers', [])
                 owned = ", ".join(n['phone_number'] for n in every) or _("none")
-                raise UserError(_("%(n)s is not on this Twilio account. Numbers on it: %(o)s. "
-                                  "If none, claim the free trial number on the console home page.", n=number, o=owned))
+                if not every:
+                    raise UserError(_("%s is Twilio's shared trial test number, so incoming calls and SMS cannot be "
+                                      "routed to Dharti. Outgoing call-backs still work: use 'Call farmer now' on a "
+                                      "farmer, the inbox 'Call back' button, or a farmer's WhatsApp 'call me'. "
+                                      "To receive calls, upgrade Twilio and buy a number, then press this again.", number))
+                raise UserError(_("%(n)s is not on this Twilio account. Numbers on it: %(o)s.", n=number, o=owned))
             pn = found[0]['sid']
             u = requests.post(f"{api}/{pn}.json", auth=(sid, token), timeout=20, data={
                 'VoiceUrl': f"{base}/dharti/hook/voice/missed?token={hook}", 'VoiceMethod': 'POST',

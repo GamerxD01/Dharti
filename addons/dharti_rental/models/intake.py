@@ -200,6 +200,7 @@ class DhartiIntake(models.AbstractModel):
         'cancel': ('रद्द', 'radd', 'cancel', 'nahi chahiye', 'नहीं चाहिए'),
         'tools': ('औज़ार', 'औजार', 'tool', 'tools', 'auzar'),
         'help': ('help', 'madad', 'मदद', '?'),
+        'call': ('call me', 'call', 'कॉल करो', 'कॉल', 'phone karo', 'फोन करो', 'baat karni hai', 'बात करनी है'),
     }
 
     @api.model
@@ -235,6 +236,11 @@ class DhartiIntake(models.AbstractModel):
             loans = self.env['dharti.tool.loan'].sudo().search([('farmer_id', '=', p.id), ('state', '=', 'out')])
             Msg._send_template(p, 'tools_held', extra={'tools': ", ".join(
                 f"{l.equipment_id.name} ({l.due_date.strftime('%d-%m')})" for l in loans) or '-'})
+        elif cmd == 'call':
+            if not Msg._twilio_callback(msg.phone, p):
+                Msg._send_template(p, 'missed_call')
+                self._needs_staff(msg, _("Farmer asked for a call; automatic call could not be placed."), partner=p)
+                return True
         else:
             Msg._send_template(p, 'help')
         msg.write({'state': 'done', 'parsed_json': json.dumps({'command': cmd})})

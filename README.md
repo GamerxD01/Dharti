@@ -157,5 +157,5 @@ addons/dharti_rental/
   controllers/           operator app API, webhooks, public queue
   static/src/app/        operator phone app (offline, service worker)
   static/src/backend/    owner dashboard and machine board (OWL)
-  tests/                 automated tests (21)
+  tests/                 automated tests (22)
 ```

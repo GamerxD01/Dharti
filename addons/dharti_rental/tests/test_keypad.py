@@ -152,3 +152,9 @@ class TestKeypad(TransactionCase):
         self.assertEqual(m.state, 'sent')
         self.assertIn('/Messages.json', posts[0][0])
         self.assertEqual(posts[0][1]['To'], '+919111111111')
+
+    def test_call_me_command(self):
+        with patch.object(type(self.env['dharti.message']), '_twilio_callback', return_value=True) as cb:
+            m = self._sms_in(self.keypad, 'call me', 'k-call')
+        self.assertEqual(m.state, 'done')
+        cb.assert_called_once()

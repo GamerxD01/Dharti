@@ -14,7 +14,7 @@
   <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-1E1A15?style=flat-square">
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-2E5E4E?style=flat-square">
   <img alt="OWL" src="https://img.shields.io/badge/UI-OWL%20%2B%20QWeb-A8730C?style=flat-square">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-61%20passing-2E5E4E?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-65%20passing-2E5E4E?style=flat-square">
   <img alt="Languages" src="https://img.shields.io/badge/हिंदी%20%7C%20English-switch-8A4B2A?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-LGPL--3-4A433A?style=flat-square">
 </p>
@@ -23,105 +23,135 @@
   <a href="docs/TECHNICAL.md"><b>How it is built</b></a> (<a href="docs/Dharti-Technical.pdf">PDF</a>) ·
   <a href="docs/SETUP.md"><b>Set it up</b></a> ·
   <a href="TESTING.md"><b>Test every feature</b></a> ·
-  <a href="docs/Dharti-Try-It.pdf"><b>Try it by phone</b></a>
+  <a href="docs/Dharti-Try-It.pdf"><b>Try it by phone</b></a> ·
+  <a href="docs/Dharti-Demo-Run-Sheet.pdf"><b>Demo run sheet</b></a> ·
+  <a href="docs/JUDGE-QA.md"><b>Judge Q&amp;A</b></a> (<a href="docs/Dharti-Judge-Questions.pdf">PDF</a>)
 </p>
 
 ---
 
 ## The problem
 
-Dharti hires out 8 tractors, 5 seed drills, 2 combine harvesters, 2 straw reapers and a store of small tools
-to about 1,200 small farmers in 40 villages near Indore, run by 10 operators. Today everything runs on phone calls
-and a khata (credit book): requests are forgotten, the schedule lives in one diary, bigha and acres are argued over at payment
-time, and the owner has no idea which machine made money.
+Dharti hires out 8 tractors, 5 seed drills, 2 combine harvesters, 2 straw reapers and a store of small tools to
+about 1,200 small farmers in 40 villages near Indore, with 10 operators. Today it runs on phone calls and a khata:
+requests are forgotten, the schedule lives in one diary, bigha and acres are argued over at payment time, and the
+owner can't tell which machine made money.
 
-## What a farmer sees
+## The whole loop, in seven steps
 
-```text
- 📞  Calls the Dharti number from any phone
-     "मेरा नाम रमेश पटेल है, गुलावट, सीड ड्रिल, आठ बीघा, कल"
- 🔔  A Hindi call back: "आपकी माँग दर्ज हो गई है, कतार में आपका नंबर 3 है"
- 🚜  A second call: "मशीन 27 दिसंबर को सुबह 6 बजे आपके खेत पर पहुँचेगी"
- ✍️   The operator records the hour meter; the farmer confirms by OTP
- 🧾  One clear bill, payable by cash, UPI or after the crop is sold
-```
+| | Who | What happens | What the phone gets |
+|---|---|---|---|
+| 📞 | Farmer | Calls **0731 462 5976** from any phone. Dharti asks name → village → machine → size → day, one at a time, says each answer back, then reads everything out: *"सही है तो 8 दबाइए"* | A Hindi call back with the queue number, and an SMS |
+| 💬 | Farmer | Or sends a WhatsApp text or voice note: `मेरा नाम गोपाल वर्मा है, सीड ड्रिल 6 बीघा गुलावट परसों` | The same confirmation |
+| 📋 | Office | The request is in **Requested** with name, machine, acres and village; Home counts it | |
+| 🗓️ | Office | Picks an operator, presses **Find slot**: the earliest time a machine and that operator are both free, after the drive from his last village | Farmer: "booked for 27 Dec, 6 AM, operator Ramesh" (call + SMS). Operator: "new job, accept in the app" |
+| 🚜 | Operator | `/operator` on his phone (Hindi or English, works offline): **Accept** → **Start** with the hour meter | Farmer: "Ramesh has taken your job, his number is …". Office: *In field*, machine *In a field* with Ramesh's name |
+| ✅ | Operator | **Finish**: end meter, area, photo of the field. Shows the bill; the farmer reads out an **OTP** | OTP, then "work done" |
+| 🧾 | Office | **Create bill** from the confirmed record → invoice with UPI QR, no GST → **Register payment** | A Hindi bill call + SMS with amount and UPI |
 
-No app, no smartphone, no typing. A WhatsApp text, a WhatsApp voice note, an SMS, a keypad press or even a missed
-call all reach the same queue.
+No app, no smartphone and no typing are needed on the farmer's side. A keypad press or a missed call reaches the
+same queue.
 
 ## How it fits together
 
 ```mermaid
 flowchart TB
-    KP["📞 Keypad phone"] -- "call · keypad · missed call" --> EXO
+    KP["📞 Any phone"] -- "call · keypad · missed call" --> EXO
     SP["📱 Smartphone"] -- "text · voice note" --> META
-    EXO["Exotel<br/>Indian number, keypad menu,<br/>Voicebot, outbound calls"]
+    EXO["Exotel<br/>Indore ExoPhone"]
     META["WhatsApp<br/>Cloud API"]
-    EXO -- "live audio" --> VB["Voicebot service<br/>beep · voice detection · WAV"]
-    EXO -- "webhooks" --> ODOO
+    EXO -- "live audio (WebSocket)" --> VB["Voicebot<br/>beep · voice detection<br/>keys 8 / 9"]
+    VB -- "one answer at a time" --> ODOO
     META -- "webhook + media" --> ODOO
-    VB --> ODOO["Odoo 19 Community<br/>dharti_rental module"]
-    ODOO --- DB[("PostgreSQL 16<br/>no-overlap constraints")]
-    ODOO --> HELP["Sarvam: Hindi speech ⇄ text<br/>OSRM: drive time<br/>Open-Meteo: rain"]
-    ODOO --- PEOPLE["Owner screens · Operator app<br/>Public live page"]
+    ODOO["Odoo 19 Community<br/>dharti_rental"]
+    ODOO --- DB[("PostgreSQL 16<br/>EXCLUDE: no double booking")]
+    ODOO --> HELP["Sarvam: Hindi speech ⇄ text<br/>OSRM: drive time · Open-Meteo: rain"]
+    ODOO --- APP["Operator PWA /operator<br/>offline · EN / हिं"]
+    ODOO --- OWNER["Owner: Home · Bookings · Machines · Money"]
+    ODOO --- LIVE["Public /dharti/live"]
+    ODOO -. "Hindi calls" .-> EXO
     ODOO -. "Hindi SMS" .-> F2S["Fast2SMS"]
-    F2S -.-> KP
-    ODOO -. "confirmation call" .-> EXO
-    ODOO -. "reply" .-> META
+    ODOO -. "replies" .-> META
 ```
 
-## Every scene in the problem statement, solved
+## What's inside
 
-| Scene | What Dharti does |
+**🗣️ A phone call that listens properly**
+- One question at a time, each answer checked the moment it arrives, so a wrong village is asked again while the farmer is on the line.
+- Unclear answers are read back (*"मैंने सुना: …"*). Nothing heard means "speak a little closer". Noise is never saved as a name.
+- At the end, the full read-back. **8** (or "हाँ") confirms, **9** starts again, and keys work while Dharti is still speaking.
+- Village names survive vowel slips by matching consonants: गोलावाट → गुलावट.
+
+**👨‍👩‍👧 One phone, a whole family**
+- A new name from a known number becomes its own farmer, *Uses the phone of* the owner, with their own fields, bookings and bills.
+- The same name again, even heard a little differently, is the same person, so there are no duplicates.
+
+**⚖️ A queue nobody can quietly jump**
+- Oldest request first. Moving someone up needs a written reason, shown on the public board.
+- Seed drill requests wait until the village has had 100 mm of rain, checked from Open-Meteo every 6 hours.
+- Operators on leave are never given a job.
+- A PostgreSQL exclusion constraint makes it impossible to promise one machine or one operator twice.
+
+**📱 An operator app that works in a field**
+- `/operator`: Hindi or English, installable, offline-first (actions queue on the phone and sync in order).
+- Accept, start with the meter and a photo, mark stuck time, log diesel, walk the field boundary by GPS, finish with photos, and get the OTP or a signature.
+- The owner can open it as any operator from `/dharti/app`.
+
+**🧾 Bills nobody argues about**
+- Hours from the meters minus stuck time, or confirmed acres, times the published rate. One invoice per job, no GST line.
+- UPI QR and "pay after mandi" due dates.
+- Weekly reminders until paid. The farmer can ask with `बाकी`, and the office can press **Dharti calls them** for a Hindi dues call.
+
+**🛠️ Machines, tools and money**
+- Machines show live status: *Ready*, *In a field* with the operator, *With a farmer*, *Broken*, *Service due*.
+- Every machine and operator is linked to its jobs, diesel, repairs and parts.
+- Servicing is due every 250 engine hours. A breakdown opens a repair, takes the part from the store, tells waiting farmers and moves their jobs.
+- Tools carry a ₹1,000 deposit, late days on their own line and damage taken from the deposit.
+- Also tracked: operator pay by hours, loan EMIs and the 40% harvester subsidy claim.
+
+**📊 An owner's Home, not a dashboard**
+- Today's to-do list with one button per job.
+- Four numbers: waiting, jobs today, farmers owe, profit.
+- Money per week (billed vs collected), what each machine leaves after costs, work brought in by each operator, and who owes the most.
+- **English | हिंदी** switches the whole app. Every list opens grouped and searchable.
+
+**🎬 Built to demo**
+- **Demo season**: one button adds ten weeks of farmers, jobs, bills, payments, diesel, tools and repairs, all through the real rules. Demo farmers are never contacted, and **Remove demo data** takes it all out.
+- **Test mode** sends every call and message to one phone, marked `[टेस्ट: name]`, so the whole loop can be shown with a single phone.
+- `/dharti/live` is a public showcase with no login and no phone numbers.
+
+## Every scene in the problem statement
+
+| Scene | Dharti |
 |---|---|
-| **Calls before the monsoon** | Calls, keypad presses, missed calls, WhatsApp texts and voice notes, and SMS all land in one inbox. Hindi or Hinglish is read for name, machine, bigha or acres, village, crop and day. Anything unclear gets a reply that quotes what was heard and asks for the missing part, so nothing is booked on a guess. |
-| **Bigha differs by district** | Each district stores its own bigha (Indore: 0.4 acre). A field is saved once in acres and reused for every later booking. |
-| **The sarpanch books for twenty families** | **Book for a group** creates one request per family at the same moment in the queue, and the group's agreed rate lands on every bill. |
-| **After the 100 mm rain** | Each village's season rain comes from Open-Meteo every 6 hours. Seed drill requests wait until the village crosses 100 mm, then everyone is told. |
-| **Twenty bookings, eight tractors** | Oldest request first. Moving someone up needs a written reason, which shows on a public board. The slot finder counts the drive between villages (road time from OSRM, with an offline fallback) and operators on leave. |
-| **Never two farmers on one machine** | Every reservation is a PostgreSQL `EXCLUDE USING gist` row. The database itself refuses an overlap, even if two staff click at the same moment. |
-| **Stuck in the black soil** | The operator's phone app (works offline) records the start and end hour meter with photos, the area covered, a photo of the finished field and stuck minutes. The farmer confirms by OTP or signature, and the bill comes from that record. |
-| **Where did the diesel go** | Every fill is logged against the machine and the job. |
-| **Whitefly in August** | Tools are checked out and in with their condition. Late days are billed on their own line, damage comes out of the ₹1,000 deposit, and the rest is refunded. The owner always sees who has what and who is late. |
-| **Belt snaps mid-harvest** | Service is due by engine hours, and spare parts carry stock levels. **Broke down** opens an urgent repair, alerts the mechanic, tells the waiting farmers and moves their jobs to another machine. |
-| **Stubble burning** | When a harvester job closes, the farmer is asked to reply `1` to book the straw reaper. |
-| **The owner, after the wheat is sold** | One bill per job with acres and hours, no GST, a UPI QR and "pay after mandi" due dates, and weekly reminders until it is paid. The owner also gets operator pay by hours, the 40% subsidy claim, tractor loan EMIs, and income and running cost per machine, how busy each one is and dues by village for today, the week or the season. These can be shared on WhatsApp, as CSV or as a printout. |
+| Calls, missed calls and voice notes get forgotten | Every call, keypad press, missed call, WhatsApp text or voice note and SMS lands in one inbox; anything unclear goes to Home for a person |
+| Bigha differs by district | Each district stores its bigha; a field is saved once in acres and reused |
+| The sarpanch books for twenty families | **Book for a group**: one request per family at the same place in the queue, the group rate on every bill |
+| Sow after 100 mm of rain | Per-village season rain from Open-Meteo; seed drill requests wait, then everyone is told |
+| Twenty bookings, eight tractors | Fair queue, drive time between villages, operators on leave excluded |
+| Never two farmers on one machine | `EXCLUDE USING gist` on machine and on operator reservations |
+| Stuck in black soil, "12 bigha or 3 acres?" | The operator's record with meters, photos and stuck time; the farmer confirms by OTP or signature |
+| Where did the diesel go | Every fill against the machine and the job |
+| Who has the sprayer | Tool loans with condition, deposit, late days and damage |
+| Belt snaps mid-harvest | Engine-hour servicing, spare stock, **Broke down** moves the waiting jobs |
+| Stubble burning | After a harvest, the farmer is asked to reply `1` to book the straw reaper |
+| The owner after the wheat is sold | Bills with UPI and pay-after-mandi, reminders, operator pay, subsidy, EMIs, profit per machine, dues by village; shareable on WhatsApp, as CSV or printed |
 
-## Built for a person who is not technical
+## Odoo, used the way it's meant to be
 
-- **Home** is a to-do list, not a dashboard: give the next farmer a date, call back a message we couldn't read,
-  make the bills, mark a machine fixed, type in a farmer's name. One button per job.
-- **English | हिंदी** in the top bar switches the whole app: menus, lists, forms and machine names (ट्रैक्टर 3).
-- **Five short menus** with plain names: Bookings, Farmers, Machines, Money, Setup.
-- **Machines** are cards (ready, in a field, broken, service due) with a kind picker and search, so 8 or 80
-  machines stay easy to read.
-- **Search everywhere**: every list has a side panel by kind, service, village, status or channel.
-
-## Show it
-
-`/dharti/live` is a public page with no login: how farmers book, live numbers, the fleet right now,
-rates, today's machines in the fields and the fair queue, in English or Hindi, refreshed every minute. Farmers appear
-as "Ramesh P." and phone numbers are never shown.
-
-## Real pipelines, plus a demo season you can switch off
-
-- **Real data model.** The module ships with what the problem statement gives: the four published rates, the
-  8 + 5 + 2 + 2 fleet, the Indore district and 40 real villages near Indore with their coordinates.
-- **Demo season, one button.** Dharti → Setup → Settings → *Load demo season* fills ten weeks of work so every screen
-  has something to show: 140 farmers in the 40 villages, 10 operators, a few hundred jobs that went through the real
-  scheduler rules (no machine or operator is ever double-booked), engine hours, diesel fills, posted bills with cash and
-  bank payments, tool loans (some late, some damaged), repairs with parts taken from the store, one machine broken
-  today, one tractor overdue for service, a subsidy claim and an inbox of calls, WhatsApps and SMS.
-  Demo farmers have made-up numbers and are **never** sent an SMS, WhatsApp or call: their messages are logged as
-  *Demo farmer: not sent*. *Remove demo data* deletes all of it and puts engine hours, loans and prices back.
-- **Operator app.** `/operator` signs an operator in to a Hindi / English phone app: accept a job, start it with the
-  hour meter, finish it with photos, area and diesel, and get the farmer's OTP. The office sees each step live.
-- **One test phone.** Test mode sends every call and message to one phone, so a whole season can be shown with it.
-- **Real providers.** An Indian Exotel number answers calls, Meta's WhatsApp Cloud API delivers messages and voice notes,
-  Sarvam turns Hindi speech into text and back, and Fast2SMS sends Unicode Hindi SMS. Real farmers and live calls work
-  alongside the demo season.
-- **Honest fallbacks.** If WhatsApp can't deliver, the same message goes by SMS. If the farmer misses the
-  confirmation call, an SMS follows. If the road router is down, a straight-line estimate is used and labelled as one.
+| Odoo feature | Used for |
+|---|---|
+| `_inherit` on `res.partner`, `hr.employee`, `maintenance.equipment`, `account.move` | Farmers, operators, machines and bills are Odoo's own records, so accounting, leave and repairs work as usual |
+| `models.Constraint` (SQL `EXCLUDE`) and `@api.constrains` | No double booking, one holder per tool, valid phones |
+| Stored computes with `@api.depends` | Amounts and acres for pivot and graph views; live money per machine and operator |
+| Groups, access rights, record rules | Operators see only their own jobs; Setup is for the owner only |
+| OWL client actions and QWeb | Home, Machines, Day plan, the language switch; the public pages and operator app shell |
+| Kanban, calendar, pivot, graph, search panels | Bookings by status, the day plan, money by machine, operator, village and week |
+| `ir.cron` | Rain checks, service due, late tools, payment reminders |
+| `res.config.settings` + `ir.config_parameter` | Every provider key and switch, kept in the database, never in Git |
+| `mail.thread` tracking | Every state change, queue move, acceptance and breakdown in the record's history |
+| `i18n/hi.po` | The whole client in Hindi |
+| `TransactionCase` tests | **65 tests**: parsing, queue, no double booking, guided call, shared phone, billing, tools, demo safety, test mode, operator access |
 
 ## Run it
 
@@ -131,15 +161,15 @@ docker compose up -d                       # Odoo 19 + PostgreSQL 16 + voicebot
 # open http://localhost:8069, create a database (country: India), install "Dharti Agri Rentals"
 ```
 
-The fleet, rates, operators and villages are loaded on install. Phone lines, WhatsApp, SMS and speech keys go in
-**Setup → Settings**, and nothing secret lives in the code. Step-by-step provider setup is in [docs/SETUP.md](docs/SETUP.md).
+The fleet, rates, operators and villages load on install. Provider keys go in **Setup → Settings** (step by step in
+[docs/SETUP.md](docs/SETUP.md)). For a full dashboard, press **Load demo season** in the same place.
 
 ```bash
 # upgrade after pulling
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo \
   -d dharti -u dharti_rental --stop-after-init --no-http && docker compose restart odoo
 
-# run the 61 automated tests
+# run the 65 automated tests
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo \
   -d dharti -u dharti_rental --test-tags /dharti_rental --stop-after-init --no-http
 ```
@@ -148,16 +178,25 @@ docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo
 
 ```text
 addons/dharti_rental/
-  models/        booking & scheduler · intake (Hindi parsing) · messaging (WhatsApp, SMS, calls, speech)
-                 village & rain · tool loans · equipment & servicing · spare parts · subsidy · board numbers
-  controllers/   webhooks (Exotel, WhatsApp, SMS, voicebot) · operator app API · live page · fair queue
-  static/src/    backend/ (Home, Machines, Day plan, Earnings, language switch)  app/ (operator PWA)
-                 live/ (public page)  theme/ (Dharti colours on every Odoo screen)
-  i18n/hi.po     Hindi for menus, fields and buttons
-  tests/         61 automated tests
-voicebot/        WebSocket bridge: Exotel audio in, beep, voice detection, WAV to Odoo; plays confirmation calls
-docs/            TECHNICAL.md (why every choice) · SETUP.md (provider setup)
-TESTING.md       30 hands-on test steps mapped to the problem statement
+  models/        booking & scheduler · intake (Hindi / Hinglish) · messaging (calls, SMS, WhatsApp, test mode)
+                 voice_session (guided call, read-back, 8 / 9) · equipment · tool loans · spare parts · subsidy
+                 employee (operator stats, logins) · partner (shared phones) · board (owner screens) · demo season
+  controllers/   webhooks (Exotel, WhatsApp, SMS, voicebot) · operator app + API (/operator) · live page · queue
+  static/src/    backend/ (Home, charts, Machines, Day plan, language switch) · app/ (operator PWA, EN / हिं)
+                 live/ (public page) · theme/ (Dharti colours on every Odoo screen)
+  wizard/        breakdown · fleet setup · group booking · start / finish job
+  i18n/hi.po     Hindi for the whole client
+  tests/         65 automated tests
+voicebot/        Exotel audio in: beep, voice detection, keys, WAV to Odoo; plays the confirmation calls
+docs/            TECHNICAL (why every choice, PDF) · SETUP · JUDGE-QA (PDF) · demo run sheet · try-it guide
+TESTING.md       hands-on test steps mapped to the problem statement
 ```
+
+## Honest limits
+
+- **WhatsApp replies:** Meta's business verification is pending, so replies go by SMS. Incoming texts and voice notes work.
+- **Exotel trial:** it only calls whitelisted numbers.
+- **Inbound SMS:** Fast2SMS only sends, so keypad farmers reply by calling.
+- **UPI payments:** the office registers them; they aren't matched to the bank automatically yet.
 
 <p align="center"><sub>Built solo in 24 hours for the Odoo hackathon grand finale, December 2026.</sub></p>

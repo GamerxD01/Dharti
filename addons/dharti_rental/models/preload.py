@@ -72,6 +72,10 @@ class DhartiPreload(models.AbstractModel):
         for emp in Emp.search([('is_dharti_operator', '=', True), ('dharti_hourly_rate', '=', 0)]):
             emp.dharti_hourly_rate = RATE_HARVESTER if harvester_kind in emp.dharti_kind_ids else RATE_TRACTOR
 
+        # farmers made before names were asked for: "Farmer 4088" means nobody knows the name yet
+        env.cr.execute("""UPDATE res_partner SET dharti_name_missing = TRUE
+                          WHERE is_farmer AND NOT COALESCE(dharti_name_missing, FALSE) AND name ~ '^Farmer [0-9]{4}$'""")
+
         # Hindi for the language switch: turned on here so the first switch is instant.
         Lang = env['res.lang'].with_context(active_test=False)
         hindi = Lang.search([('code', '=', 'hi_IN')], limit=1)

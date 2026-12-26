@@ -136,6 +136,30 @@ class DhartiIntake(models.AbstractModel):
                 break
         return out
 
+    # "mera naam Ramesh Patel hai", "मेरा नाम रमेश है", "naam: Ramesh", "my name is Ramesh"
+    NAME_RES = [
+        re.compile(r'(?:मेरा|मेरो|हमारा)\s+नाम\s+([^\s,।.!?0-9]+(?:\s+[^\s,।.!?0-9]+){0,2}?)\s*(?:है|हैं|,|।|\.|!|$)'),
+        re.compile(r'\b(?:mera|meraa|hamara|my)\s+(?:naam|nam|name)\s+(?:is\s+)?([a-z]+(?:\s+[a-z]+){0,2}?)\s*(?:hai|he|h|hain|,|\.|!|$)', re.I),
+        re.compile(r'(?:^|\s)(?:naam|nam|name|नाम)\s*[:\-]\s*([^\s,।.!?0-9]+(?:\s+[^\s,।.!?0-9]+){0,2})', re.I),
+    ]
+    NOT_NAMES = {'है', 'hai', 'kya', 'क्या', 'nahi', 'नहीं'}
+
+    @api.model
+    def _extract_name(self, text):
+        for rx in self.NAME_RES:
+            m = rx.search(text or '')
+            if m:
+                name = ' '.join(w for w in m.group(1).split() if w.lower() not in self.NOT_NAMES).strip()
+                if 2 <= len(name) <= 40:
+                    return name.title() if name.isascii() else name
+        return False
+
+    @api.model
+    def _looks_like_bare_name(self, text):
+        """A reply of one to three words of letters only, sent after we asked for the name."""
+        words = (text or '').strip(' .!।').split()
+        return 1 <= len(words) <= 3 and all(re.fullmatch(r'[A-Za-z\u0900-\u0963\u0966-\u097F]+', w) for w in words)
+
     @api.model
     def _process(self, msg):
         msg = msg.sudo()
@@ -151,6 +175,9 @@ class DhartiIntake(models.AbstractModel):
             return
 
         text = (msg.transcript or msg.body or '').strip()
+        said_name = self._extract_name(text)
+        if said_name and msg.partner_id.dharti_name_missing:
+            msg.partner_id.sudo().write({'name': said_name})
         if msg.kind == 'audio' and len(text) < 3:
             self._needs_staff(msg, _("Voice note had no words we could hear."), reply='retry_audio')
             return
@@ -178,6 +205,13 @@ class DhartiIntake(models.AbstractModel):
         msg.parsed_json = json.dumps(parsed, ensure_ascii=False, default=str)
         partner = msg.partner_id
         if not (parsed.get('service_id') or parsed.get('area') or parsed.get('village_id')):
+            if partner and (said_name or (partner.dharti_name_missing and self._looks_like_bare_name(text)
+                                          and text.lower() not in sum(self.COMMANDS.values(), ()))):
+                # the farmer answered our "please send your name"
+                partner.sudo().write({'name': said_name or text.strip(' .!।').title()})
+                msg.write({'state': 'done', 'error': _("Farmer sent their name.")})
+                self.env['dharti.message']._send_template(partner, 'name_saved')
+                return
             # nothing that looks like a booking (e.g. "namaste bhaiya"): explain how to book
             self._needs_staff(msg, _("Message did not look like a booking."), reply='help')
             return
@@ -185,8 +219,9 @@ class DhartiIntake(models.AbstractModel):
             if not parsed.get('village_id'):
                 self._needs_staff(msg, _("New caller; village not understood."), reply='retry_village')
                 return
+            given = self.env.context.get('dharti_profile_name') or said_name
             partner = self.env['res.partner'].sudo().create({
-                'name': self.env.context.get('dharti_profile_name') or _("Farmer %s", msg.phone[-4:]),
+                'name': given or _("Farmer %s", msg.phone[-4:]), 'dharti_name_missing': not given,
                 'phone': msg.phone, 'is_farmer': True, 'dharti_village_id': parsed['village_id']})
             msg.partner_id = partner
 

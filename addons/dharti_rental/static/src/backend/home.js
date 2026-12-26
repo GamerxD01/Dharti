@@ -29,7 +29,10 @@ const WORDS = {
         tab_down: "Broken", ready: "Ready", working: "In a field", with: "With", until: "till",
         broken: "Broken", in_service: "At service", due: "Service due", hours: "hours run",
         to_service: (h) => `service in ${h} h`, broke: "Broke down", none: "Nothing here.",
-        till: (t) => `till ${t}`, more_msgs: (n) => `${n} more messages`,
+        noname_title: "Farmers without a name", noname_line: "Booked by phone or SMS without saying a name. Call and ask.",
+        noname_ph: "Farmer's name", save: "Save",
+        till: (t) => `till ${t}`, kind: "Kind", all_kinds: "All kinds", find: "Find",
+        find_ph: "Machine name, farmer or village", more_msgs: (n) => `${n} more messages`,
         ch: { whatsapp: "WhatsApp", sms: "SMS", voice: "Phone call", missed_call: "Missed call" },
     },
     hi: {
@@ -55,7 +58,10 @@ const WORDS = {
         tab_down: "खराब", ready: "तैयार", working: "खेत में", with: "किसके पास", until: "तक",
         broken: "खराब", in_service: "सर्विस में", due: "सर्विस बाकी", hours: "घंटे चली",
         to_service: (h) => `${h} घंटे में सर्विस`, broke: "खराब हुई", none: "यहाँ कुछ नहीं।",
-        till: (t) => `${t} तक`, more_msgs: (n) => `${n} और संदेश`,
+        noname_title: "बिना नाम के किसान", noname_line: "फ़ोन या SMS से बुक किया, नाम नहीं बताया। फ़ोन करके पूछें।",
+        noname_ph: "किसान का नाम", save: "सेव करें",
+        till: (t) => `${t} तक`, kind: "किस्म", all_kinds: "सभी किस्में", find: "खोजें",
+        find_ph: "मशीन का नाम, किसान या गाँव", more_msgs: (n) => `${n} और संदेश`,
         ch: { whatsapp: "WhatsApp", sms: "SMS", voice: "फ़ोन कॉल", missed_call: "मिस्ड कॉल" },
     },
 };
@@ -171,6 +177,22 @@ class OwnerHome extends Component {
         </div>
       </li>
 
+      <t t-foreach="d.no_name" t-as="f" t-key="'nn' + f.id">
+        <li>
+          <div class="dh-todo-k" t-if="f_first" t-esc="w.noname_title"/>
+          <div class="dh-todo-k" t-else=""/>
+          <div class="dh-todo-body">
+            <div class="dh-todo-main"><strong class="dh-num" t-esc="f.phone"/><t t-if="f.village">, <t t-esc="f.village"/></t></div>
+            <small t-esc="w.noname_line"/>
+          </div>
+          <form class="dh-todo-act" t-on-submit.prevent="(ev) => this.saveName(f.id, ev)">
+            <a class="dh-btn ghost" t-if="f.phone" t-att-href="'tel:+91' + f.phone" t-esc="w.call"/>
+            <input class="dh-input" name="n" required="1" minlength="2" t-att-placeholder="w.noname_ph" t-att-aria-label="w.noname_ph"/>
+            <button class="dh-btn" type="submit" t-esc="w.save"/>
+          </form>
+        </li>
+      </t>
+
       <t t-foreach="d.down" t-as="m" t-key="'down' + m.id">
         <li>
           <div class="dh-todo-k bad" t-if="m_first" t-esc="w.down_title"/>
@@ -257,7 +279,7 @@ class OwnerHome extends Component {
 
     get hasWork() {
         const d = this.state.d;
-        return d.next || d.messages.length || d.to_bill.length || d.down.length || d.service_due.length
+        return d.next || d.messages.length || d.no_name.length || d.to_bill.length || d.down.length || d.service_due.length
             || d.late_tools.length || d.emis.length;
     }
 
@@ -280,6 +302,14 @@ class OwnerHome extends Component {
             this.state.busy = false;
             await this.load();
         }
+    }
+
+    async saveName(id, ev) {
+        const name = ev.target.n.value.trim();
+        if (name.length < 2) return;
+        await this.orm.write("res.partner", [id], { name });
+        this.notification.add(this.w.saved, { type: "success" });
+        await this.load();
     }
 
     schedule(id) {
@@ -322,6 +352,21 @@ class MachinesSimple extends Component {
     </div>
   </header>
 
+  <div class="dh-filters" t-if="state.rows">
+    <label class="dh-field">
+      <span t-esc="w.kind"/>
+      <select t-model="state.kind">
+        <option value="" t-esc="w.all_kinds"/>
+        <t t-foreach="kinds" t-as="k" t-key="k.name">
+          <option t-att-value="k.name" t-esc="k.name + ' (' + k.n + ')'"/>
+        </t>
+      </select>
+    </label>
+    <label class="dh-field dh-grow">
+      <span t-esc="w.find"/>
+      <input type="search" t-model="state.q" t-att-placeholder="w.find_ph"/>
+    </label>
+  </div>
   <t t-if="state.rows">
     <t t-set="groups" t-value="grouped()"/>
     <p class="dh-empty dh-card" t-if="!groups.length" t-esc="w.none"/>
@@ -364,7 +409,7 @@ class MachinesSimple extends Component {
         this.callText = WORDS[this.lang].call;
         this.lateText = WORDS[this.lang].late;
         this.tabs = [["all", this.w.tab_all], ["ready", this.w.tab_ready], ["out", this.w.tab_out], ["down", this.w.tab_down]];
-        this.state = useState({ rows: null, tab: "all" });
+        this.state = useState({ rows: null, tab: "all", kind: "", q: "" });
         onWillStart(() => this.load());
     }
 
@@ -385,7 +430,25 @@ class MachinesSimple extends Component {
             due: this.w.due, ready: this.w.ready }[this.look(m)];
     }
 
+    get kinds() {
+        const out = [];
+        const seen = {};
+        for (const m of this.state.rows) {
+            if (!seen[m.kind]) out.push((seen[m.kind] = { name: m.kind, n: 0 }));
+            seen[m.kind].n++;
+        }
+        return out;
+    }
+
+    // kind picker and search box narrow the cards before the tab does
+    found(m) {
+        if (this.state.kind && m.kind !== this.state.kind) return false;
+        const q = this.state.q.trim().toLowerCase();
+        return !q || [m.name, m.kind, m.with, m.where].join(" ").toLowerCase().includes(q);
+    }
+
     match(m, tab) {
+        if (!this.found(m)) return false;
         const l = this.look(m);
         if (tab === "all") return true;
         if (tab === "ready") return l === "ready" || l === "due";

@@ -66,9 +66,13 @@
                 <field name="phone"/>
                 <field name="partner_id"/>
                 <field name="body"/>
+                <field name="transcript"/>
                 <filter name="needs_staff" string="Needs staff" domain="[('state', '=', 'needs_staff')]"/>
                 <filter name="incoming" string="Incoming" domain="[('direction', '=', 'in')]"/>
                 <filter name="failed" string="Not delivered" domain="[('state', 'in', ('failed', 'no_channel'))]"/>
+                <searchpanel>
+                    <field name="channel" string="Channel" enable_counters="1"/>
+                </searchpanel>
             </search>
         </field>
     </record>

@@ -319,6 +319,13 @@ class DhartiWebhooks(http.Controller):
     def privacy(self, **kw):
         return request.render('dharti_rental.privacy_page', {'company': request.env.company.sudo()})
 
+    # ------------------------------------------------------------------ public live page for visitors
+    @http.route('/dharti/live', type='http', auth='public', website=False, sitemap=False)
+    def live(self, lang=None, **kw):
+        lang = 'hi' if lang == 'hi' else 'en'
+        data = request.env['dharti.board'].sudo().showcase(lang)
+        return request.render('dharti_rental.live_page', {'d': data, 'inr': lambda n: '₹' + f"{n:,.0f}"})
+
     # ------------------------------------------------------------------ public fair-queue board
     @http.route('/dharti/queue', type='http', auth='public', website=False)
     def public_queue(self, **kw):

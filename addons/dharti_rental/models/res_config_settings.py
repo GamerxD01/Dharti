@@ -59,6 +59,8 @@ class ResConfigSettings(models.TransientModel):
                                            ('api.in.exotel.com', 'Mumbai (my.in.exotel.com)')],
                                           'Exotel region', config_parameter='dharti.exotel_host', default='api.exotel.com')
     dharti_exotel_number = fields.Char('ExoPhone', config_parameter='dharti.exotel_number')
+    dharti_wa_display_number = fields.Char('WhatsApp number farmers write to', config_parameter='dharti.wa_display_number',
+                                           help="Shown on the public live page (/dharti/live).")
     dharti_exotel_flow_id = fields.Char('Exotel flow (app) ID', config_parameter='dharti.exotel_flow_id')
     dharti_fast2sms_key = fields.Char('Fast2SMS API key', config_parameter='dharti.fast2sms_key')
     dharti_public_url = fields.Char('Public URL (tunnel)', config_parameter='dharti.public_url',

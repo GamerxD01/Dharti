@@ -164,6 +164,7 @@ msgstr "बुकिंग"
 
 #. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__maintenance_equipment__dharti_status__down
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_machine_search
 msgid "Broken down"
 msgstr "खराब"
 
@@ -235,6 +236,7 @@ msgstr "नकद"
 #. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__channel
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_message__channel
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_message_search
 msgid "Channel"
 msgstr "माध्यम"
 
@@ -631,6 +633,7 @@ msgstr "बटन वाला फ़ोन (सिर्फ़ कॉल और
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_fleet_setup_line__kind_id
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_message__kind
 #: model:ir.model.fields,field_description:dharti_rental.field_maintenance_equipment__dharti_kind_id
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_machine_search
 msgid "Kind"
 msgstr "किस्म"
 
@@ -665,6 +668,12 @@ msgstr "महीने की किस्त"
 #: model:ir.model.fields,field_description:dharti_rental.field_maintenance_equipment__dharti_loan_end
 msgid "Loan ends"
 msgstr "कर्ज़ खत्म"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_subsidy_claim__equipment_id
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_machine_search
+msgid "Machine"
+msgstr "मशीन"
 
 #. module: dharti_rental
 #: model:ir.actions.client,name:dharti_rental.action_dispatch_board
@@ -791,6 +800,13 @@ msgstr "नाम"
 #: model:ir.model.fields,field_description:dharti_rental.field_product_template__dharti_name_hi
 msgid "Name (Hindi)"
 msgstr "नाम (हिंदी)"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_res_partner__dharti_name_missing
+#: model:ir.model.fields,field_description:dharti_rental.field_res_users__dharti_name_missing
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_farmer_search
+msgid "Name not given yet"
+msgstr "नाम अभी नहीं मिला"
 
 #. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__needed_from
@@ -1039,6 +1055,7 @@ msgstr "रीडिंग"
 
 #. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__maintenance_equipment__dharti_status__ready
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_machine_search
 msgid "Ready"
 msgstr "तैयार"
 
@@ -1088,6 +1105,8 @@ msgid "Report and alert"
 msgstr "दर्ज करें और बताएँ"
 
 #. module: dharti_rental
+#. odoo-python
+#: code:addons/dharti_rental/models/equipment.py:0
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_breakdown_wizard
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_equipment_form_dharti
 msgid "Report breakdown"
@@ -1192,6 +1211,11 @@ msgid "Service"
 msgstr "सेवा"
 
 #. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_machine_search
+msgid "Service due"
+msgstr "सर्विस बाकी"
+
+#. module: dharti_rental
 #: model:ir.model.fields,field_description:dharti_rental.field_dharti_fleet_setup_line__service_interval
 #: model:ir.model.fields,field_description:dharti_rental.field_maintenance_equipment__dharti_service_interval
 msgid "Service every (engine h)"
@@ -1264,6 +1288,8 @@ msgstr "स्थिति"
 
 #. module: dharti_rental
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_search
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_loan_search
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_machine_search
 msgid "Status"
 msgstr "स्थिति"
 
@@ -1441,6 +1467,11 @@ msgid ""
 "WhatsApp messages, voice notes, SMS and missed calls appear here as they "
 "arrive."
 msgstr "WhatsApp संदेश, आवाज़ संदेश, SMS और मिस्ड कॉल आते ही यहाँ दिखते हैं।"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_res_config_settings__dharti_wa_display_number
+msgid "WhatsApp number farmers write to"
+msgstr "किसान जिस WhatsApp नंबर पर लिखें"
 
 #. module: dharti_rental
 #: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_booking__channel__voice_note

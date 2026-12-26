@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Public live page: what visitors and judges see, straight from this database. -->
+    <template id="live_page" name="Dharti live">&lt;!DOCTYPE html&gt;
+        <t t-set="hi" t-value="d['hi']"/>
+        <html t-att-lang="'hi' if hi else 'en'">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <meta http-equiv="refresh" content="60"/>
+                <title t-out="'धरती एग्री रेंटल्स · लाइव' if hi else 'Dharti Agri Rentals · Live'"/>
+                <link rel="icon" href="/dharti_rental/static/description/icon.png"/>
+                <link rel="stylesheet" href="/dharti_rental/static/src/fonts/fonts.css"/>
+                <link rel="stylesheet" href="/dharti_rental/static/src/live/live.css"/>
+            </head>
+            <body>
+                <header class="top">
+                    <img class="logo" src="/dharti_rental/static/src/img/dharti-logo.png" alt="Dharti Agri Rentals"/>
+                    <div class="top-r">
+                        <span class="live"><i/><t t-out="'लाइव · ' if hi else 'Live · updated '"/><t t-out="d['updated']"/><t t-if="hi"> बजे अपडेट</t></span>
+                        <nav class="lang" aria-label="Language">
+                            <a href="/dharti/live?lang=en" t-att-class="'' if hi else 'on'">English</a>
+                            <a href="/dharti/live?lang=hi" t-att-class="'on' if hi else ''" lang="hi">हिंदी</a>
+                        </nav>
+                    </div>
+                </header>
+
+                <section class="hero">
+                    <h1 t-if="not hi">Farm machines on hire,<br/>booked with one phone call.</h1>
+                    <h1 t-if="hi">खेती की मशीनें किराए पर,<br/>एक फ़ोन कॉल पर बुक।</h1>
+                    <p t-if="not hi">Farmers around Indore ask by call, keypad, WhatsApp text, voice note or SMS. The request joins a fair queue,
+                        the system finds a free machine and operator, and the farmer gets a call back in Hindi when it is booked.
+                        Everything on this page is live from the running system.</p>
+                    <p t-if="hi">इंदौर के आसपास के किसान फ़ोन, बटन, WhatsApp संदेश, आवाज़ संदेश या SMS से माँगते हैं। माँग एक साफ़ कतार में जाती है,
+                        सिस्टम खाली मशीन और ड्राइवर ढूँढता है, और बुक होते ही किसान को हिंदी में फ़ोन आता है।
+                        इस पेज पर सब कुछ चल रहे सिस्टम से सीधे आ रहा है।</p>
+                </section>
+
+                <section class="how">
+                    <article>
+                        <b t-out="'Call' if not hi else 'फ़ोन करें'"/>
+                        <strong class="mono" t-if="d['call_number']" t-out="d['call_number']"/>
+                        <p t-out="'Speak the request after the beep, or press a key for the machine. Works on any keypad phone.' if not hi else 'बीप के बाद अपनी माँग बोलें, या मशीन का बटन दबाएँ। बटन वाले फ़ोन पर भी चलता है।'"/>
+                    </article>
+                    <article>
+                        <b>WhatsApp</b>
+                        <strong class="mono" t-if="d['wa_number']" t-out="d['wa_number']"/>
+                        <p t-out="'Type or send a voice note: &quot;seed drill, 8 bigha, Gulawat, tomorrow&quot;. Hindi speech is turned into text.' if not hi else 'लिखें या आवाज़ संदेश भेजें: &quot;सीड ड्रिल, 8 बीघा, गुलावट, कल&quot;। हिंदी आवाज़ को लिखा जाता है।'"/>
+                    </article>
+                    <article>
+                        <b t-out="'Confirmation' if not hi else 'पुष्टि'"/>
+                        <p t-out="'A Hindi call says the request is in the queue, and a second call gives the date and time. If the call is not answered, an SMS follows.' if not hi else 'एक हिंदी कॉल बताती है कि माँग कतार में है, दूसरी कॉल तारीख और समय बताती है। कॉल न उठे तो SMS आता है।'"/>
+                    </article>
+                    <article>
+                        <b t-out="'Fair queue' if not hi else 'साफ़ कतार'"/>
+                        <p t-out="'Whoever asked first is served first. Moving someone up needs a written reason, shown below.' if not hi else 'जिसने पहले माँगा, उसकी बारी पहले। किसी को आगे करने का कारण लिखना पड़ता है, नीचे दिखता है।'"/>
+                    </article>
+                </section>
+
+                <t t-set="f" t-value="d['figures']"/>
+                <section class="figs">
+                    <div><span t-out="'Waiting for a date' if not hi else 'तारीख के इंतज़ार में'"/><strong class="mono" t-out="f['waiting']"/></div>
+                    <div><span t-out="'Jobs today' if not hi else 'आज के काम'"/><strong class="mono" t-out="f['today']"/></div>
+                    <div><span t-out="'Machines working now' if not hi else 'अभी चल रही मशीनें'"/><strong class="mono"><t t-out="f['working']"/><small>/<t t-out="f['machines']"/></small></strong></div>
+                    <div><span t-out="'Messages this week' if not hi else 'इस हफ़्ते के संदेश'"/><strong class="mono" t-out="f['messages_week']"/></div>
+                    <div><span t-out="'Farmers' if not hi else 'किसान'"/><strong class="mono" t-out="f['farmers']"/></div>
+                    <div><span t-out="'Villages' if not hi else 'गाँव'"/><strong class="mono" t-out="f['villages']"/></div>
+                    <div><span t-out="'Operators' if not hi else 'ड्राइवर'"/><strong class="mono" t-out="f['operators']"/></div>
+                </section>
+
+                <section class="two">
+                    <article class="sheet">
+                        <h2 t-out="'Fleet right now' if not hi else 'अभी मशीनों की हालत'"/>
+                        <table class="fleet">
+                            <thead><tr><th/><th t-out="'Ready' if not hi else 'तैयार'"/><th t-out="'Out' if not hi else 'बाहर'"/><th t-out="'Broken' if not hi else 'खराब'"/><th/></tr></thead>
+                            <tbody>
+                                <tr t-foreach="d['kinds']" t-as="k">
+                                    <td t-out="k['name']"/>
+                                    <td class="mono" t-out="k['ready']"/><td class="mono" t-out="k['out']"/>
+                                    <td t-att-class="'mono' + (' bad' if k['down'] else '')" t-out="k['down']"/>
+                                    <td class="bar"><div class="bars"><span class="r" t-att-style="'flex:' + str(k['ready'])"/><span class="o" t-att-style="'flex:' + str(k['out'])"/><span class="d" t-att-style="'flex:' + str(k['down'])"/></div></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </article>
+                    <article class="sheet">
+                        <h2 t-out="'Rates' if not hi else 'रेट'"/>
+                        <ul class="rates">
+                            <li t-foreach="d['services']" t-as="s"><span t-out="s['name']"/><b class="mono" t-if="s['price']"><t t-out="inr(s['price'])"/> / <t t-out="s['unit']"/></b><b class="muted" t-else="" t-out="'rate on call' if not hi else 'रेट फ़ोन पर'"/></li>
+                        </ul>
+                    </article>
+                </section>
+
+                <section class="sheet">
+                    <div class="sheet-h">
+                        <h2><t t-out="'Today in the fields' if not hi else 'आज खेतों में'"/> <small t-out="d['date']"/></h2>
+                        <label t-if="d['plan']"><span t-out="'Machine' if not hi else 'मशीन'"/>
+                            <select id="kind"><option value="" t-out="'All' if not hi else 'सभी'"/>
+                                <t t-foreach="d['kinds']" t-as="k"><option t-att-value="k['name']" t-out="k['name']"/></t>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="plan" t-if="d['plan']">
+                        <div class="prow hours"><span/><div class="track">
+                            <t t-foreach="d['hours']" t-as="h"><i t-att-style="'left:' + str((h - d['hours'][0]) * 100.0 / (len(d['hours']) - 1)) + '%'" t-out="h"/></t>
+                        </div></div>
+                        <div class="prow" t-foreach="d['plan']" t-as="r" t-att-data-kind="r['kind']">
+                            <span class="mname" t-out="r['name']"/>
+                            <div class="track">
+                                <div t-if="d['now'] is not None" class="now" t-att-style="'left:' + str(d['now']) + '%'"/>
+                                <b t-foreach="r['blocks']" t-as="b" t-att-class="'blk s-' + b['state']" t-att-style="'left:' + str(b['left']) + '%;width:' + str(b['width']) + '%'" t-att-title="b['label']"><t t-out="b['label']"/></b>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="empty" t-if="not d['plan']" t-out="'No machine is booked today.' if not hi else 'आज कोई मशीन बुक नहीं है।'"/>
+                </section>
+
+                <section class="sheet">
+                    <h2 t-out="'Waiting, oldest first' if not hi else 'इंतज़ार में, सबसे पुराना पहले'"/>
+                    <div class="queues">
+                        <div t-foreach="d['queue']" t-as="g" class="q">
+                            <h3><t t-out="g['service']"/> <small class="mono" t-out="len(g['rows']) + g['more']"/></h3>
+                            <ol>
+                                <li t-foreach="g['rows']" t-as="r">
+                                    <span class="mono pos" t-out="r['pos']"/>
+                                    <span><t t-out="r['who']"/><small t-out="r['village']"/></span>
+                                    <span class="mono when" t-out="r['asked']"/>
+                                    <em t-if="r['rain']" t-out="'waiting for rain' if not hi else 'बारिश का इंतज़ार'"/>
+                                    <em t-if="r['moved']" t-out="'moved up, reason recorded' if not hi else 'आगे किया, कारण दर्ज'"/>
+                                </li>
+                                <li t-if="not g['rows']" class="none" t-out="'Nobody waiting' if not hi else 'कोई इंतज़ार में नहीं'"/>
+                                <li t-if="g['more']" class="none" t-out="(str(g['more']) + ' more') if not hi else (str(g['more']) + ' और')"/>
+                            </ol>
+                        </div>
+                    </div>
+                </section>
+
+                <footer>
+                    <span t-out="'Farmers are shown by first name only. Phone numbers are never shown here.' if not hi else 'किसानों का सिर्फ़ पहला नाम दिखता है। फ़ोन नंबर यहाँ कभी नहीं दिखते।'"/>
+                    <span>Odoo 19 Community · Exotel · Sarvam · Fast2SMS · WhatsApp Cloud API</span>
+                </footer>
+                <script>
+                    (function () {
+                        var s = document.getElementById('kind'); if (!s) return;
+                        var key = 'dharti_live_kind';
+                        try { s.value = sessionStorage.getItem(key) || ''; } catch (e) {}
+                        function apply() {
+                            document.querySelectorAll('.prow[data-kind]').forEach(function (r) {
+                                r.hidden = !!s.value &amp;&amp; r.dataset.kind !== s.value; });
+                            try { sessionStorage.setItem(key, s.value); } catch (e) {}
+                        }
+                        s.addEventListener('change', apply); apply();
+                    })();
+                </script>
+            </body>
+        </html>
+    </template>
+</odoo>

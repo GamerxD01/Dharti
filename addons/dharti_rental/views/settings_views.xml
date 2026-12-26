@@ -18,6 +18,7 @@
                         <setting string="Account" help="From Meta for Developers → your app → WhatsApp → API Setup." invisible="dharti_wa_provider == 'twilio'">
                             <div class="content-group">
                                 <div class="row mt8"><label class="col-lg-4" for="dharti_wa_phone_id"/><field name="dharti_wa_phone_id" class="col-lg-8"/></div>
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_wa_display_number"/><field name="dharti_wa_display_number" class="col-lg-8" placeholder="+1 555 658 4232"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_wa_token"/><field name="dharti_wa_token" password="True" class="col-lg-8"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_wa_app_secret"/><field name="dharti_wa_app_secret" password="True" class="col-lg-8"/></div>
                                 <div class="row"><label class="col-lg-4" for="dharti_wa_version"/><field name="dharti_wa_version" class="col-lg-8"/></div>

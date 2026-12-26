@@ -75,7 +75,11 @@
                 <field name="name"/>
                 <field name="phone"/>
                 <field name="dharti_village_id"/>
+                <filter name="no_name" string="Name not given yet" domain="[('dharti_name_missing', '=', True)]"/>
                 <group><filter name="by_village" string="Village" context="{'group_by': 'dharti_village_id'}"/></group>
+                <searchpanel>
+                    <field name="dharti_village_id" string="Village" enable_counters="1"/>
+                </searchpanel>
             </search>
         </field>
     </record>

@@ -86,3 +86,6 @@ a.dh-btn.ghost:hover { color: var(--ink); }
   .dh-todo-act { justify-content: flex-start; }
   .dh-jobs td:nth-child(4) { display: none; }
 }
+.dh-input { font: inherit; font-size: 15px; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 8px 10px;
+  min-height: 44px; background: #fff; color: var(--ink); width: 190px; }
+.dh-input:focus { outline: 2px solid var(--soil); outline-offset: 0; border-color: var(--soil); }

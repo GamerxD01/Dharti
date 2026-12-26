@@ -49,6 +49,14 @@ class ResPartner(models.Model):
                                          'Phone type', help="Keypad phones only ever get SMS. Set to smartphone automatically "
                                                        "when the farmer writes on WhatsApp.")
     dharti_lang = fields.Selection([('hi', 'Hindi'), ('en', 'English')], 'Message language', default='hi')
+    dharti_name_missing = fields.Boolean('Name not given yet', index=True,
+                                         help="Made from a message that had no name in it. Cleared when the farmer "
+                                              "sends their name or someone types it in.")
+
+    def write(self, vals):
+        if 'name' in vals and 'dharti_name_missing' not in vals and not self.env.context.get('dharti_keep_flag'):
+            vals = dict(vals, dharti_name_missing=False)  # a person typed or the farmer sent a real name
+        return super().write(vals)
 
     @api.depends('phone')
     def _compute_phone_key(self):

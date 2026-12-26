@@ -7,6 +7,7 @@
             <list decoration-danger="is_late" decoration-muted="state == 'settled'">
                 <field name="name"/>
                 <field name="equipment_id"/>
+                <field name="village_id"/>
                 <field name="farmer_id"/>
                 <field name="farmer_phone" widget="phone"/>
                 <field name="village_id"/>
@@ -83,6 +84,9 @@
                 <filter name="out" string="With farmers" domain="[('state', '=', 'out')]"/>
                 <filter name="late" string="Late" domain="[('is_late', '=', True)]"/>
                 <group><filter name="g_village" string="Village" context="{'group_by': 'village_id'}"/></group>
+                <searchpanel>
+                    <field name="state" string="Status" enable_counters="1"/>
+                </searchpanel>
             </search>
         </field>
     </record>

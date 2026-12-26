@@ -103,3 +103,16 @@
   .o_dharti { background: #fff; }
 }
 .dh-ledger h2.dh-gap { margin-top: 28px; }
+
+/* filters above the day plan and machine cards: pick a kind, type to find */
+.dh-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 14px; }
+.dh-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin: 0; }
+.dh-field select, .dh-field input { font: inherit; font-size: 15px; color: var(--ink); background: var(--sheet);
+  border: 1px solid var(--rule-strong); border-radius: 6px; padding: 8px 10px; min-height: 42px; min-width: 200px; }
+.dh-field select:focus, .dh-field input:focus { outline: 2px solid var(--soil); outline-offset: 0; border-color: var(--soil); }
+.dh-grow { flex: 1 1 260px; }
+.dh-grow input { width: 100%; }
+.dh-check { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink-2); min-height: 42px; margin: 0; }
+.dh-check input { width: 18px; height: 18px; accent-color: var(--soil); }
+.o_dharti_board .dh-trow { min-height: 46px; }
+.o_dharti_board .dh-mname { padding: 5px 12px; }

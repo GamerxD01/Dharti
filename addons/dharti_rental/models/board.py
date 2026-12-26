@@ -165,7 +165,7 @@ class DhartiBoard(models.AbstractModel):
             if due and (due - today).days <= 7:
                 emis.append({'id': m.id, 'name': self._eq_label(m)[0], 'date': due.isoformat(), 'days': (due - today).days,
                              'amount': m.dharti_emi})
-        nxt = queue[:1]
+        nxt = queue.filtered(lambda b: not b.waiting_for_rain)[:1]  # rain-gated seed drills cannot get a date yet
         return {
             'today': today.isoformat(),
             'lang': 'hi' if hi else 'en',
@@ -188,6 +188,9 @@ class DhartiBoard(models.AbstractModel):
             'late_tools': [{'id': l.id, 'tool': self._eq_label(l.equipment_id)[0], 'farmer': l.farmer_id.name,
                             'phone': phone_key(l.farmer_phone), 'days': (today - l.due_date).days} for l in late],
             'late_count': self.env['dharti.tool.loan'].search_count([('is_late', '=', True)]),
+            'no_name': [{'id': p.id, 'phone': phone_key(p.phone), 'village': (((p.dharti_village_id.name_hi or p.dharti_village_id.name) if hi else p.dharti_village_id.name) or '')}
+                        for p in self.env['res.partner'].search([('is_farmer', '=', True), ('dharti_name_missing', '=', True)],
+                                                                limit=5, order='create_date desc')],
             'emis': emis,
             'jobs': [{'id': b.id, 'time': to_ist(b.start_dt).strftime('%H:%M'), 'service': svc(b),
                       'farmer': b.farmer_id.name, 'village': village(b), 'state': b.state,
@@ -228,6 +231,101 @@ class DhartiBoard(models.AbstractModel):
                                 'until': to_ist(a.end_dt).strftime('%H:%M')})
             out.append(row)
         return {'lang': 'hi' if hi else 'en', 'machines': out}
+
+    @api.model
+    def showcase(self, lang='en'):
+        """The public live page for visitors: real numbers from this database, farmers shown by first
+        name and initial only, no phone numbers, no amounts per farmer."""
+        from .partner import phone_key  # noqa: F401  (kept for parity with the other boards)
+        hi = lang == 'hi'
+        self = self.with_context(lang='hi_IN' if hi else 'en_US')
+        today = datetime.now(IST).date()
+        s_utc = to_utc_naive(datetime.combine(today, DAY_START))
+        e_utc = to_utc_naive(datetime.combine(today, DAY_END))
+        span = (e_utc - s_utc).total_seconds()
+        Booking, Eq = self.env['dharti.booking'], self.env['maintenance.equipment']
+
+        def who(p):
+            parts = (p.name or '').split()
+            if not parts or p.dharti_name_missing:
+                return 'किसान' if hi else 'Farmer'
+            return parts[0] + (f" {parts[-1][0]}." if len(parts) > 1 else '')
+
+        def vname(v):
+            return ((v.name_hi or v.name) if hi else v.name) if v else ''
+
+        def sname(p):
+            return (p.dharti_name_hi or p.name) if hi else p.name
+
+        eqs = Eq.search([('is_dharti_machine', '=', True)], order='dharti_kind_id, name')
+        labels = dict(zip(eqs.ids, self._eq_label(eqs)))
+        now = fields.Datetime.now()
+        busy_now = set(self.env['dharti.allocation'].search([('active', '=', True), ('start_dt', '<=', now),
+                                                             ('end_dt', '>', now)]).mapped('equipment_id').ids) & set(eqs.ids)
+        loaned = set(eqs.filtered(lambda e: e.dharti_is_tool and e.dharti_current_loan_id).ids)
+        kinds = []
+        for kind in eqs.mapped('dharti_kind_id'):
+            ks = eqs.filtered(lambda e: e.dharti_kind_id == kind)
+            down = ks.filtered(lambda e: e.dharti_status in ('down', 'service'))
+            out = ks.filtered(lambda e: e.id in busy_now or e.id in loaned) - down
+            kinds.append({'name': kind.name, 'total': len(ks), 'down': len(down), 'out': len(out),
+                          'ready': len(ks) - len(down) - len(out)})
+
+        allocs = self.env['dharti.allocation'].search([('active', '=', True), ('start_dt', '<', e_utc),
+                                                       ('end_dt', '>', s_utc)], order='start_dt')
+        rows = defaultdict(list)
+        machine_allocs = allocs.filtered(lambda a: a.equipment_id in eqs)
+        for a in machine_allocs:
+            b = a.booking_id
+            a0, a1 = max(a.start_dt, s_utc), min(a.end_dt, e_utc)
+            rows[a.equipment_id].append({
+                'left': round((a0 - s_utc).total_seconds() / span * 100, 2),
+                'width': round((a1 - a0).total_seconds() / span * 100, 2),
+                'label': f"{to_ist(a.start_dt + timedelta(minutes=a.travel_minutes)).strftime('%H:%M')} "
+                         f"{who(b.farmer_id)} · {vname(b.village_id)}",
+                'state': b.state})
+        plan = [{'name': labels.get(e.id, e.name), 'kind': e.dharti_kind_id.name, 'blocks': bl}
+                for e, bl in sorted(rows.items(), key=lambda x: (x[0].dharti_kind_id.sequence, x[0].name))]
+
+        queue = []
+        for svc in self.env['product.product'].search([('is_dharti_service', '=', True),
+                                                       ('dharti_needs_operator', '=', True)]):
+            waiting = Booking.search([('state', '=', 'request'), ('service_id', '=', svc.id)])
+            queue.append({'service': sname(svc), 'rows': [
+                {'pos': i + 1, 'who': who(b.farmer_id), 'village': vname(b.village_id),
+                 'asked': to_ist(b.request_at).strftime('%d/%m %H:%M'), 'rain': b.waiting_for_rain,
+                 'moved': bool(b.queue_reason)} for i, b in enumerate(waiting[:8])], 'more': max(len(waiting) - 8, 0)})
+
+        week_ago = now - timedelta(days=7)
+        Msg = self.env['dharti.message']
+        inbound = Msg.search([('direction', '=', 'in'), ('create_date', '>=', week_ago)])
+        channels = defaultdict(int)
+        for m in inbound:
+            channels[m.channel] += 1
+        services = [{'name': sname(p), 'price': p.list_price,
+                     'unit': {'hour': 'घंटा' if hi else 'hour', 'acre': 'एकड़' if hi else 'acre',
+                              'day': 'दिन' if hi else 'day'}.get(p.dharti_unit, p.dharti_unit or '')}
+                    for p in self.env['product.product'].search([('is_dharti_service', '=', True)], order='list_price desc')]
+        param = self.env['ir.config_parameter'].sudo().get_param
+        return {
+            'lang': lang, 'hi': hi, 'updated': datetime.now(IST).strftime('%H:%M'),
+            'date': today.strftime('%d %b %Y'),
+            'call_number': param('dharti.exotel_number') or '',
+            'wa_number': param('dharti.wa_display_number') or '',
+            'figures': {
+                'waiting': Booking.search_count([('state', '=', 'request')]),
+                'today': len(allocs.mapped('booking_id')),
+                'machines': len(eqs), 'working': len(busy_now | loaned),
+                'farmers': self.env['res.partner'].search_count([('is_farmer', '=', True)]),
+                'villages': self.env['dharti.village'].search_count([]),
+                'messages_week': len(inbound),
+                'operators': self.env['hr.employee'].search_count([('is_dharti_operator', '=', True)]),
+            },
+            'channels': dict(channels),
+            'kinds': kinds, 'plan': plan, 'queue': queue, 'services': services,
+            'hours': list(range(DAY_START.hour, DAY_END.hour + 1)),
+            'now': round((now - s_utc).total_seconds() / span * 100, 2) if s_utc <= now <= e_utc else None,
+        }
 
     @api.model
     def set_language(self, code):
@@ -274,8 +372,8 @@ class DhartiBoard(models.AbstractModel):
             'label': d.strftime('%a %d %b'),
             'now': round((now - s).total_seconds() / span * 100, 2) if s <= now <= e else None,
             'hours': list(range(DAY_START.hour, DAY_END.hour + 1)),
-            'rows': [{'id': m.id, 'name': m.name, 'kind': m.dharti_kind_id.name, 'status': m.dharti_status,
-                      'blocks': by_m.get(m.id, [])} for m in machines],
+            'rows': [{'id': m.id, 'name': label, 'kind': m.dharti_kind_id.name, 'status': m.dharti_status,
+                      'blocks': by_m.get(m.id, [])} for m, label in zip(machines, self._eq_label(machines))],
             'queue': [{'id': b.id, 'ref': b.name, 'farmer': b.farmer_id.name, 'village': b.village_id.name,
                        'service': b.service_id.name, 'pos': b.queue_position, 'rain': b.waiting_for_rain}
                       for b in self.env['dharti.booking'].search([('state', '=', 'request')], limit=40)],

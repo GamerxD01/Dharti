@@ -1,6 +1,7 @@
 /** @odoo-module **/
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { user } from "@web/core/user";
 import { Component, onWillStart, useState, xml } from "@odoo/owl";
 
 const inr = (n) => "₹" + Math.round(n || 0).toLocaleString("en-IN");
@@ -194,22 +195,54 @@ class OwnerBoard extends Component {
     }
 }
 
+const BOARD_WORDS = {
+    en: { eyebrow: "Day plan", sub: "Hatched part is the drive to the field. Bookings on one machine can never overlap.",
+        prev: "Previous day", next: "Next day", today: "Today", kind: "Machine", all_kinds: "All machines",
+        find: "Find", find_ph: "Machine, farmer, village or booking no.", busy_only: "Only machines with work",
+        showing: (a, b) => `${a} of ${b}`, down: "Broken down", service: "In service", no_match: "No machine matches.",
+        no_machines: "No machines yet.", queue: "Waiting", oldest: "oldest first", rain: "waiting for rain",
+        schedule: "Give a date", nobody: "Nobody is waiting.", scheduled: "Date given. The farmer has been told." },
+    hi: { eyebrow: "दिन का प्लान", sub: "धारीदार हिस्सा खेत तक जाने का समय है। एक मशीन पर दो बुकिंग कभी नहीं टकरातीं।",
+        prev: "पिछला दिन", next: "अगला दिन", today: "आज", kind: "मशीन", all_kinds: "सभी मशीनें",
+        find: "खोजें", find_ph: "मशीन, किसान, गाँव या बुकिंग नंबर", busy_only: "सिर्फ़ काम वाली मशीनें",
+        showing: (a, b) => `${b} में से ${a}`, down: "खराब", service: "सर्विस में", no_match: "कोई मशीन नहीं मिली।",
+        no_machines: "अभी कोई मशीन नहीं।", queue: "इंतज़ार में", oldest: "सबसे पुराना पहले", rain: "बारिश का इंतज़ार",
+        schedule: "तारीख दें", nobody: "कोई इंतज़ार में नहीं।", scheduled: "तारीख दे दी। किसान को बता दिया।" },
+};
+
 class DispatchBoard extends Component {
     static props = ["*"];
     static template = xml`
 <div class="o_dharti o_dharti_board">
   <header class="dh-head">
     <div>
-      <div class="dh-eyebrow">Machine board</div>
+      <div class="dh-eyebrow" t-esc="t.eyebrow"/>
       <h1 t-esc="state.data ? state.data.label : ''"/>
-      <div class="dh-sub">Hatched part is the drive to the field. Nothing here can overlap: the database refuses it.</div>
+      <div class="dh-sub" t-esc="t.sub"/>
     </div>
     <div class="dh-tabs">
-      <button t-on-click="() => this.shift(-1)" aria-label="Previous day">‹</button>
-      <button t-on-click="() => this.shift(0)">Today</button>
-      <button t-on-click="() => this.shift(1)" aria-label="Next day">›</button>
+      <button t-on-click="() => this.shift(-1)" t-att-aria-label="t.prev">‹</button>
+      <button t-on-click="() => this.shift(0)" t-esc="t.today"/>
+      <button t-on-click="() => this.shift(1)" t-att-aria-label="t.next">›</button>
     </div>
   </header>
+  <div class="dh-filters" t-if="state.data">
+    <label class="dh-field">
+      <span t-esc="t.kind"/>
+      <select t-model="state.kind">
+        <option value="" t-esc="t.all_kinds + ' (' + state.data.rows.length + ')'"/>
+        <t t-foreach="kinds" t-as="k" t-key="k.name">
+          <option t-att-value="k.name" t-esc="k.name + ' (' + k.n + ')'"/>
+        </t>
+      </select>
+    </label>
+    <label class="dh-field dh-grow">
+      <span t-esc="t.find"/>
+      <input type="search" t-model="state.q" t-att-placeholder="t.find_ph"/>
+    </label>
+    <label class="dh-check"><input type="checkbox" t-model="state.busyOnly"/> <t t-esc="t.busy_only"/></label>
+    <span class="dh-sub dh-num" t-esc="t.showing(shown.length, state.data.rows.length)"/>
+  </div>
   <div class="dh-boardwrap" t-if="state.data">
     <section class="dh-timeline">
       <div class="dh-trow dh-hours">
@@ -220,9 +253,9 @@ class DispatchBoard extends Component {
           </t>
         </div>
       </div>
-      <div class="dh-trow" t-foreach="state.data.rows" t-as="r" t-key="r.id">
+      <div class="dh-trow" t-foreach="shown" t-as="r" t-key="r.id">
         <div class="dh-mname"><div class="dh-strong" t-esc="r.name"/>
-          <small t-att-class="r.status !== 'ready' ? 'bad' : ''" t-esc="r.status === 'ready' ? r.kind : (r.status === 'down' ? 'Broken down' : 'In service')"/></div>
+          <small t-att-class="r.status !== 'ready' ? 'bad' : ''" t-esc="r.status === 'ready' ? r.kind : (r.status === 'down' ? t.down : t.service)"/></div>
         <div t-att-class="'dh-track' + (r.status !== 'ready' ? ' off' : '')">
           <t t-foreach="state.data.hours" t-as="h" t-key="h">
             <i class="dh-grid" t-att-style="'left:' + ((h - state.data.hours[0]) / (state.data.hours.length - 1) * 100) + '%'"/>
@@ -236,20 +269,20 @@ class DispatchBoard extends Component {
           </button>
         </div>
       </div>
-      <div t-if="!state.data.rows.length" class="dh-empty">No machines yet.</div>
+      <div t-if="!shown.length" class="dh-empty" t-esc="state.data.rows.length ? t.no_match : t.no_machines"/>
     </section>
     <aside class="dh-ledger dh-queue">
-      <h2>Queue <small>oldest first</small></h2>
+      <h2><t t-esc="t.queue"/> <small t-esc="t.oldest"/></h2>
       <ol>
         <li t-foreach="state.data.queue" t-as="q" t-key="q.id">
           <span class="dh-num dh-pos" t-esc="q.pos"/>
           <div class="dh-qbody" t-on-click="() => this.openBooking(q.id)">
             <div class="dh-strong" t-esc="q.farmer"/>
-            <small><t t-esc="q.service"/> · <t t-esc="q.village"/><t t-if="q.rain"> · waiting for rain</t></small>
+            <small><t t-esc="q.service"/> · <t t-esc="q.village"/><t t-if="q.rain"> · <t t-esc="t.rain"/></t></small>
           </div>
-          <button class="dh-btn small" t-if="!q.rain" t-att-disabled="state.busy" t-on-click="() => this.schedule(q.id)">Schedule</button>
+          <button class="dh-btn small" t-if="!q.rain" t-att-disabled="state.busy" t-on-click="() => this.schedule(q.id)" t-esc="t.schedule"/>
         </li>
-        <li t-if="!state.data.queue.length" class="dh-empty">Nobody is waiting.</li>
+        <li t-if="!state.data.queue.length" class="dh-empty" t-esc="t.nobody"/>
       </ol>
     </aside>
   </div>
@@ -259,8 +292,32 @@ class DispatchBoard extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
-        this.state = useState({ data: null, day: null, busy: false });
+        this.state = useState({ data: null, day: null, busy: false, kind: "", q: "", busyOnly: false });
+        this.t = BOARD_WORDS[(user.lang || "").startsWith("hi") ? "hi" : "en"];
         onWillStart(() => this.load());
+    }
+
+    get kinds() {
+        const out = [];
+        const seen = {};
+        for (const r of this.state.data.rows) {
+            if (!seen[r.kind]) out.push((seen[r.kind] = { name: r.kind, n: 0 }));
+            seen[r.kind].n++;
+        }
+        return out;
+    }
+
+    // what the owner typed matches the machine, or a farmer, village or booking on it that day
+    get shown() {
+        const q = this.state.q.trim().toLowerCase();
+        return this.state.data.rows.filter((r) => {
+            if (this.state.kind && r.kind !== this.state.kind) return false;
+            if (this.state.busyOnly && !r.blocks.length) return false;
+            if (!q) return true;
+            const hay = [r.name, r.kind, ...r.blocks.flatMap((b) => [b.farmer, b.village, b.ref, b.operator])]
+                .join(" ").toLowerCase();
+            return hay.includes(q);
+        });
     }
 
     async load(day = null) {
@@ -280,7 +337,7 @@ class DispatchBoard extends Component {
         this.state.busy = true;
         try {
             await this.orm.call("dharti.booking", "action_schedule", [[id]]);
-            this.notification.add("Scheduled and farmer told.", { type: "success" });
+            this.notification.add(this.t.scheduled, { type: "success" });
         } catch (e) {
             this.notification.add(e.data?.message || e.message, { type: "danger", sticky: true });
         } finally {

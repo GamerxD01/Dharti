@@ -29,6 +29,10 @@ TEMPLATES = {
         'en': "Dharti Agri Rentals: {farmer}, booked — {service}, {acres} acres, {village}, from {needed}. "
               "Ref {ref}, queue position {pos}. If anything is wrong, send it again. We will tell you the time.",
     },
+    'name_saved': {
+        'hi': "धरती एग्री रेंटल्स: धन्यवाद {farmer} जी, आपका नाम दर्ज हो गया।",
+        'en': "Dharti Agri Rentals: thank you {farmer}, your name is saved.",
+    },
     'retry_village': {
         'hi': 'धरती: आपकी बात मिली — "{heard}"। पर गाँव का नाम समझ नहीं आया। कृपया फिर से भेजें और गाँव का नाम साफ़ बोलें। '
               'जैसे: सीड ड्रिल, 8 बीघा, गुलावट, कल।',
@@ -101,6 +105,7 @@ TEMPLATES = {
 }
 
 SMS_TEMPLATES = {'received': 'धरती: {ref} दर्ज। {service}, {acres} एकड़, {village}, {needed} से। कतार में {pos}वां।',
+    'name_saved': 'धरती: धन्यवाद {farmer} जी, नाम दर्ज हो गया।',
     'retry_village': 'धरती: गाँव समझ नहीं आया। फिर भेजें, जैसे: सीड ड्रिल 8 बीघा गुलावट कल',
     'retry_machine': 'धरती: मशीन समझ नहीं आई। लिखें: रोटावेटर/सीड ड्रिल/हार्वेस्टर/रीपर/स्प्रेयर, बीघा, गाँव, दिन',
     'retry_size': 'धरती: खेत का आकार समझ नहीं आया। फिर भेजें, जैसे: सीड ड्रिल 8 बीघा गुलावट कल',
@@ -133,6 +138,8 @@ CALL_TEMPLATES = {
     'scheduled': "नमस्ते {farmer} जी। धरती एग्री रेंटल्स से बोल रहे हैं। आपकी {service} बुक हो गई है। "
                  "मशीन {spoken_date} को {spoken_time} आपके खेत पर पहुँचेगी। ऑपरेटर {operator} होंगे। धन्यवाद।",
 }
+NAME_ASK = {'hi': "\nअपना नाम भेज दीजिए, जैसे: मेरा नाम रमेश पटेल है।",
+            'en': "\nPlease send your name, e.g. My name is Ramesh Patel."}
 MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर']
 
 
@@ -272,7 +279,12 @@ class DhartiMessage(models.Model):
                 vals['spoken_date'] = f"{local.day} {MONTHS_HI[local.month - 1]}"
                 vals['spoken_time'] = _spoken_time(local)
         vals.update(extra or {})
-        return tpl.format(**vals)
+        if partner.dharti_name_missing:
+            vals['farmer'] = 'किसान' if lang == 'hi' else 'farmer'  # never greet anyone as "Farmer 4088"
+        text = tpl.format(**vals)
+        if key == 'received' and partner.dharti_name_missing and channel == 'whatsapp':
+            text += NAME_ASK.get(lang, NAME_ASK['hi'])
+        return text
 
     @api.model
     def _channel_for(self, partner):

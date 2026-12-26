@@ -1,3 +1,4 @@
+from unittest.mock import patch
 from odoo.tests import TransactionCase, tagged
 
 
@@ -46,3 +47,48 @@ class TestOwnerHome(TransactionCase):
         self.assertTrue(hi.startswith('ट्रैक्टर '), hi)
         self.Board.set_language('en')
         self.assertEqual(self.env.user.lang, 'en_US')
+
+
+@tagged('post_install', '-at_install', 'dharti')
+class TestFarmerName(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.village = cls.env['dharti.village'].search([], limit=1)
+        cls.sent = []
+        p = patch.object(type(cls.env['dharti.message']), '_send',
+                         lambda self, partner, text, *a, **k: cls.sent.append(text))
+        p.start(); cls.addClassCleanup(p.stop)
+
+    def _in(self, body, phone, ch='sms'):
+        return self.env['dharti.message']._ingest(ch, phone, body=body, external_id=f'{phone}-{len(self.sent)}-{body[:8]}')
+
+    def test_name_in_the_booking_message(self):
+        self._in(f'mera naam ramesh patel hai, seed drill 8 bigha {self.village.name} kal', '+919811100001')
+        p = self.env['res.partner'].search([('phone', 'like', '9811100001')])
+        self.assertEqual(p.name, 'Ramesh Patel')
+        self.assertFalse(p.dharti_name_missing)
+
+    def test_hindi_name_in_voice_text(self):
+        Msg = self.env['dharti.intake']
+        self.assertEqual(Msg._extract_name('मेरा नाम रमेश पटेल है, सीड ड्रिल चाहिए'), 'रमेश पटेल')
+        self.assertEqual(Msg._extract_name('naam: Suresh'), 'Suresh')
+        self.assertFalse(Msg._extract_name('seed drill 8 bigha kal'))
+
+    def test_no_name_then_name_reply(self):
+        self._in(f'seed drill 8 bigha {self.village.name} kal', '+919811100002')
+        p = self.env['res.partner'].search([('phone', 'like', '9811100002')])
+        self.assertTrue(p.dharti_name_missing)
+        self.assertNotIn('Farmer', self.sent[-1])  # the reply says किसान जी, not "Farmer 0002"
+        self.assertIn(p.id, [f['id'] for f in self.env['dharti.board'].owner_home()['no_name']])
+        m = self._in('Mohan Lal', '+919811100002')
+        self.assertEqual(p.name, 'Mohan Lal')
+        self.assertFalse(p.dharti_name_missing)
+        self.assertEqual(m.state, 'done')
+
+    def test_typed_name_clears_flag(self):
+        p = self.env['res.partner'].create({'name': 'Farmer 1234', 'phone': '9811100003', 'is_farmer': True,
+                                            'dharti_name_missing': True})
+        p.name = 'Kailash'
+        self.assertFalse(p.dharti_name_missing)

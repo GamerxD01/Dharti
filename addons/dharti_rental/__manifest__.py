@@ -32,6 +32,7 @@ and WhatsApp / SMS intake in Hindi.
         'views/settings_views.xml',
         'views/report_invoice.xml',
         'views/app_templates.xml',
+        'views/live_templates.xml',
         'wizard/fleet_setup_views.xml',
         'wizard/group_booking_views.xml',
         'views/menus.xml',

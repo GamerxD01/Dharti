@@ -200,6 +200,21 @@ Machines → Machine records.
 The **English | हिंदी** switch in the top bar changes the whole app for that user (menus, lists, forms,
 the Home and Machines pages, machine names). Hindi is switched on when the module is installed.
 
+## Show it to judges: the live page
+
+`https://<your odoo tunnel>/dharti/live` needs no login. It shows the logo, how farmers book, live numbers,
+the fleet right now, rates, today's machines and the waiting queue, in English or Hindi, refreshed every minute.
+Farmers appear by first name and initial only, and phone numbers are never shown. Put the WhatsApp number farmers
+write to in Settings → "WhatsApp number farmers write to" to show it there.
+
+## Farmer names
+
+WhatsApp gives the profile name. On calls and SMS the farmer can say "मेरा नाम … है" / "mera naam … hai" in the
+request. If no name came, the farmer is marked **Name not given yet**: WhatsApp replies ask for it, a reply with
+just the name is saved, and Home lists them with a box to type the name after a call.
+
+Full test steps: [TESTING.md](TESTING.md).
+
 ## Where things are
 
 ```
@@ -215,5 +230,5 @@ addons/dharti_rental/
   static/src/app/        operator phone app (offline, service worker)
   static/src/backend/    Home, Machines, business numbers, day plan, language switch (OWL)
   i18n/hi.po             Hindi for menus, fields, buttons
-  tests/                 automated tests (46)
+  tests/                 automated tests (50)
 ```

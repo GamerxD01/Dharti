@@ -68,6 +68,30 @@
             </list>
         </field>
     </record>
+    <record id="view_machine_search" model="ir.ui.view">
+        <field name="name">maintenance.equipment.search.dharti</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Machine"/>
+                <field name="dharti_kind_id"/>
+                <field name="dharti_registration"/>
+                <field name="dharti_base_village_id"/>
+                <filter name="ready" string="Ready" domain="[('dharti_status', '=', 'ready')]"/>
+                <filter name="down" string="Broken down" domain="[('dharti_status', '=', 'down')]"/>
+                <filter name="service_due" string="Service due" domain="[('dharti_service_due', '=', True)]"/>
+                <group>
+                    <filter name="g_kind" string="Kind" context="{'group_by': 'dharti_kind_id'}"/>
+                    <filter name="g_status" string="Status" context="{'group_by': 'dharti_status'}"/>
+                </group>
+                <searchpanel>
+                    <field name="dharti_kind_id" string="Kind" enable_counters="1"/>
+                    <field name="dharti_status" string="Status" select="multi" enable_counters="1"/>
+                </searchpanel>
+            </search>
+        </field>
+    </record>
     <record id="action_machines" model="ir.actions.act_window">
         <field name="name">Machines</field>
         <field name="res_model">maintenance.equipment</field>
@@ -75,6 +99,7 @@
         <field name="domain">[('is_dharti_machine', '=', True), ('dharti_is_tool', '=', False)]</field>
         <field name="context">{'default_is_dharti_machine': True}</field>
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_machine_list')})]"/>
+        <field name="search_view_id" ref="view_machine_search"/>
     </record>
     <record id="action_tools" model="ir.actions.act_window">
         <field name="name">Tools</field>
@@ -83,6 +108,7 @@
         <field name="domain">[('is_dharti_machine', '=', True), ('dharti_is_tool', '=', True)]</field>
         <field name="context">{'default_is_dharti_machine': True}</field>
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_machine_list')})]"/>
+        <field name="search_view_id" ref="view_machine_search"/>
     </record>
     <record id="action_diesel" model="ir.actions.act_window">
         <field name="name">Diesel log</field>

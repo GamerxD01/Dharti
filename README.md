@@ -111,6 +111,19 @@ without DLT registration, so test delivery first; for real use, a dedicated SIM 
 
 Run the tests: `docker compose run --rm odoo odoo -d <db> -u dharti_rental --test-tags /dharti_rental --stop-after-init`
 
+## Farmers speak their request (Exotel Voicebot)
+
+The Exotel trial has no Voicemail applet, so `voicebot/` (started by docker compose) takes the call audio
+itself: it beeps, records until the farmer stops talking or presses #, hangs up the stream so the flow
+continues, and posts the WAV to Odoo, which transcribes it with Sarvam and makes the draft booking.
+
+1. `docker compose up -d --build`
+2. A second tunnel for the voice service: `cloudflared tunnel --url http://localhost:8765`
+3. Exotel flow: Greeting ("speak after the beep" clip) → **Voicebot** with URL
+   `wss://VOICE-TUNNEL/media?token=TOKEN` (sample rate 8000) → Greeting (thank you) → Hangup.
+
+The keypad menu (`/dharti/hook/exotel/menu`, Gather applet) still works as a no-speech fallback.
+
 ## Make the webhooks reachable (free tunnel)
 
 Meta and the SMS app must reach your laptop over HTTPS:

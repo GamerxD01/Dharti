@@ -527,7 +527,7 @@ class DhartiMessage(models.Model):
         if audio:
             content, mimetype = audio
             att = self.env['ir.attachment'].sudo().create({
-                'name': f'voice-{external_id or msg.id}.ogg', 'datas': base64.b64encode(content),
+                'name': f"voice-{external_id or msg.id}.{'wav' if 'wav' in mimetype else 'ogg'}", 'datas': base64.b64encode(content),
                 'mimetype': mimetype, 'res_model': 'dharti.message', 'res_id': msg.id})
             msg.attachment_id = att
             try:

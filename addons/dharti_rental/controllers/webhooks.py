@@ -208,6 +208,23 @@ class DhartiWebhooks(http.Controller):
             Msg._ingest('voice', number, body=f"Keypad: no valid key ({digit or 'none'})", external_id=sid)
         return Response('ok', status=200)
 
+    @http.route('/dharti/hook/voicebot/audio', type='http', auth='public', methods=['POST'], csrf=False)
+    def voicebot_audio(self, **kw):
+        """The voicebot service posts what the farmer said on the call (8 kHz WAV) for transcription."""
+        token = self._param('hook_token')
+        if not token or not hmac.compare_digest(kw.get('token', ''), token):
+            return Response('forbidden', status=403)
+        number, sid = kw.get('from'), kw.get('sid')
+        if not number:
+            return Response('missing caller', status=400)
+        audio = request.httprequest.get_data()
+        Msg = request.env['dharti.message'].sudo()
+        if len(audio) > 1000:
+            Msg._ingest('voice', number, kind='audio', external_id=sid, audio=(audio, 'audio/wav'))
+        else:
+            Msg._ingest('voice', number, body='Caller did not say anything', external_id=sid)
+        return Response('ok', status=200)
+
     @http.route('/dharti/hook/exotel/missed', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
     def exotel_missed(self, **kw):
         """Optional missed-call flow (Passthru then Hangup): Dharti calls the farmer back."""

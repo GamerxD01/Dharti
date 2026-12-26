@@ -23,6 +23,15 @@ services:
       - ./config:/etc/odoo
       - odoo-data:/var/lib/odoo
     restart: unless-stopped
+  voicebot:
+    # Exotel Voicebot applet streams the caller's voice here (wss://YOUR-VOICE-TUNNEL/media?token=TOKEN)
+    build: ./voicebot
+    depends_on: [odoo]
+    ports:
+      - "8765:8765"
+    environment:
+      ODOO_URL: http://odoo:8069
+    restart: unless-stopped
 volumes:
   db-data:
   odoo-data:

@@ -202,6 +202,7 @@ class DhartiIntake(models.AbstractModel):
         'cancel': ('रद्द', 'radd', 'cancel', 'nahi chahiye', 'नहीं चाहिए'),
         'tools': ('औज़ार', 'औजार', 'tool', 'tools', 'auzar'),
         'help': ('help', 'madad', 'मदद', '?'),
+        'delete': ('delete', 'delete my data', 'हटाओ', 'मेरी जानकारी हटाओ', 'hatao', 'data hatao'),
         'call': ('call me', 'call', 'कॉल करो', 'कॉल', 'phone karo', 'फोन करो', 'baat karni hai', 'बात करनी है'),
     }
 
@@ -238,6 +239,11 @@ class DhartiIntake(models.AbstractModel):
             loans = self.env['dharti.tool.loan'].sudo().search([('farmer_id', '=', p.id), ('state', '=', 'out')])
             Msg._send_template(p, 'tools_held', extra={'tools': ", ".join(
                 f"{l.equipment_id.name} ({l.due_date.strftime('%d-%m')})" for l in loans) or '-'})
+        elif cmd == 'delete':
+            Msg._send(p, _("धरती: आपकी जानकारी हटाने का अनुरोध मिल गया है। हमारा स्टाफ़ इसे जल्द पूरा करेगा।"))
+            self._needs_staff(msg, _("Farmer asked to delete their data (privacy policy). Remove messages and "
+                                     "recordings, and the farmer record once nothing is owed."), partner=p)
+            return True
         elif cmd == 'call':
             if not Msg._twilio_callback(msg.phone, p):
                 Msg._send_template(p, 'missed_call')

@@ -237,6 +237,11 @@ class DhartiWebhooks(http.Controller):
                 'missed_call', number, body='Missed call (Exotel)', kind='call', external_id=kw.get('CallSid'))
         return Response('ok', status=200)
 
+    # ------------------------------------------------------------------ privacy page (Meta asks for one to publish)
+    @http.route('/dharti/privacy', type='http', auth='public', website=False)
+    def privacy(self, **kw):
+        return request.render('dharti_rental.privacy_page', {'company': request.env.company.sudo()})
+
     # ------------------------------------------------------------------ public fair-queue board
     @http.route('/dharti/queue', type='http', auth='public', website=False)
     def public_queue(self, **kw):

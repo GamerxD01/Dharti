@@ -94,4 +94,55 @@
             </body>
         </html>
     </template>
+
+    <template id="privacy_page" name="Dharti privacy">&lt;!DOCTYPE html&gt;
+        <html lang="en">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <title>Privacy · <t t-esc="company.name"/></title>
+                <link rel="stylesheet" href="/dharti_rental/static/src/fonts/fonts.css"/>
+                <style>
+                    body { font-family: 'Mukta', system-ui, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 20px;
+                           color: #2A211B; background: #FBF7F1; line-height: 1.6; }
+                    h1 { font-size: 28px; margin-bottom: 4px; } h2 { font-size: 18px; margin-top: 28px; }
+                    .muted { color: #7A6A5C; } li { margin: 4px 0; }
+                </style>
+            </head>
+            <body>
+                <h1>Privacy policy</h1>
+                <p class="muted"><t t-esc="company.name"/> · farm machinery on hire</p>
+
+                <h2>What we keep</h2>
+                <ul>
+                    <li>Your name, phone number and village.</li>
+                    <li>Your fields: size, crop and, if an operator walks it, the field boundary.</li>
+                    <li>Bookings, the calls, SMS and WhatsApp messages you send us, and voice recordings of requests.</li>
+                    <li>Job records: hour meter readings, area done, a photo of the finished field and your confirmation.</li>
+                    <li>Bills, payments and money owed.</li>
+                </ul>
+
+                <h2>Why</h2>
+                <p>Only to take your booking, send the machine, bill the job and tell you about it in Hindi.
+                   We do not sell your details or use them for advertising.</p>
+
+                <h2>Who helps us</h2>
+                <p>Messages go through WhatsApp (Meta), SMS (Fast2SMS) and phone calls (Exotel). Voice requests are turned
+                   into text by Sarvam AI. They get only what is needed to deliver the message or the text.</p>
+
+                <h2>How long</h2>
+                <p>Bills and payment records are kept as long as the law asks us to keep accounts. Messages and recordings
+                   are kept while they help us serve you.</p>
+
+                <h2>Delete your data</h2>
+                <p>Send "DELETE" on WhatsApp or call us, and we will remove your messages and recordings and, once nothing
+                   is owed, your farmer record. <t t-if="company.email">You can also write to <t t-esc="company.email"/>.</t></p>
+
+                <h1 style="margin-top:40px">गोपनीयता</h1>
+                <p>हम आपका नाम, फ़ोन, गाँव, खेत का आकार, बुकिंग, संदेश और बिल सिर्फ़ मशीन भेजने, बिल बनाने और आपको
+                   हिंदी में खबर देने के लिए रखते हैं। आपकी जानकारी बेची नहीं जाती। हटवाने के लिए WhatsApp पर "DELETE" भेजें
+                   या फ़ोन करें।</p>
+            </body>
+        </html>
+    </template>
 </odoo>

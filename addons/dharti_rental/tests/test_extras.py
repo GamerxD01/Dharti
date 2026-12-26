@@ -93,3 +93,8 @@ class TestExtras(TransactionCase):
         self.assertNotIn('\t', out)
         self.assertNotIn('    ', out)
         self.assertIn('DH/1', out)
+
+    def test_delete_request_goes_to_staff(self):
+        m = self.env['dharti.message']._ingest('whatsapp', '+91' + self.members[0].phone, body='DELETE', external_id='del1')
+        self.assertEqual(m.state, 'needs_staff')
+        self.assertIn('delete', m.error.lower())

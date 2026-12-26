@@ -18,6 +18,12 @@ _logger = logging.getLogger(__name__)
 
 STEPS = ['name', 'village', 'machine', 'size', 'when', 'confirm']
 MAX_REDO = 1
+# words that turn up when speech-to-text catches noise or a half sentence: never part of a name
+NOT_NAME_WORDS = {
+    'है', 'हैं', 'था', 'थी', 'गई', 'गया', 'गए', 'पड़', 'पड़ी', 'पड़ा', 'कमी', 'नहीं', 'हाँ', 'हां', 'क्या', 'कौन', 'कहाँ',
+    'हेलो', 'हैलो', 'नमस्ते', 'सुनो', 'सुनिए', 'बोलो', 'बोलिए', 'आवाज़', 'आवाज', 'रुको', 'अच्छा', 'ठीक', 'मशीन',
+    'ट्रैक्टर', 'रोटावेटर', 'बीघा', 'एकड़', 'कल', 'आज', 'परसों', 'और', 'तो', 'भी', 'का', 'की', 'के', 'में', 'से', 'को',
+    'hello', 'hai', 'nahi', 'haan', 'kya', 'ok', 'okay', 'tractor', 'machine', 'bigha', 'kal', 'aaj'}
 MAX_TRIES = 2
 
 PROMPTS = {
@@ -104,10 +110,16 @@ class DhartiVoiceSession(models.Model):
         if step == 'name':
             name = Intake._extract_name(text) or (text.strip(' .।!').title() if Intake._looks_like_bare_name(text)
                                                     else False)
-            if not name and text and not re.search(r'\d', text) and 1 <= len(text.split()) <= 4:
+            words = re.findall(r'[\wऀ-ॿ]+', text.lower())
+            if not name and text and not re.search(r'\d', text) and 1 <= len(words) <= 4 \
+                    and not any(w in NOT_NAME_WORDS for w in words):
                 # a name is any name: take what was heard and read it back at the end, the farmer can correct it
                 name = re.sub(r'^(मेरा नाम|मेरा|नाम|mera naam|naam)\s+', '', text.strip(' .।!,'), flags=re.I)
                 name = re.sub(r'\s+(है|hai|हूँ|hoon)$', '', name, flags=re.I).strip().title() or False
+            if name:
+                name = re.sub(r'\s+(जी|ji)$', '', name.strip(), flags=re.I) or False
+            if name and any(w in NOT_NAME_WORDS for w in re.findall(r'[\wऀ-ॿ]+', name.lower())):
+                name = False  # noise or a half sentence, not a name: ask again
             return bool(name), name, (f"{name} जी" if name else '')
         parsed = Intake._parse(text)
         if step == 'village':
@@ -229,10 +241,10 @@ class DhartiVoiceSession(models.Model):
             return self._done_prompt(), 'finish'
         redo = self._get('answers').get('_redo', 0)
         if choice == '9' and redo < MAX_REDO:
-            keep = {k: v for k, v in self._get('answers').items() if k == 'name'}
-            keep['_redo'] = redo + 1
-            self.write({'answers': json.dumps(keep, ensure_ascii=False), 'step': 'village', 'tries': 0})
-            return self._say(PROMPTS['redo'], PROMPTS['village']), 'village'
+            first = self._steps()[0]
+            keep = {'_redo': redo + 1}
+            self.write({'answers': json.dumps(keep, ensure_ascii=False), 'step': first, 'tries': 0})
+            return self._say(PROMPTS['redo'], PROMPTS[first]), first
         if choice != '9' and self.tries + 1 < MAX_TRIES:
             self.tries += 1
             return self._say(PROMPTS['confirm_again'], PROMPTS['confirm'].format(summary=self._summary())), 'confirm'

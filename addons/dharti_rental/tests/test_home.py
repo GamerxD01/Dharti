@@ -144,19 +144,27 @@ class TestGuidedCall(TransactionCase):
         sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL3', 'phone': '+919822200003'})
         sess._turn('start', b'')
         audio = b'x' * 2000
-        self.heard = ['सुरेश यादव', 'गुलावट', 'रोटावेटर', '5 बीघा', 'परसों', 'गुलावट', 'रोटावेटर', '6 बीघा', 'कल', 'हाँ सही है']
+        self.heard = ['सुरेश यादव', 'गुलावट', 'रोटावेटर', '5 बीघा', 'परसों', 'सुरेश यादव', 'गुलावट', 'रोटावेटर', '6 बीघा', 'कल', 'हाँ सही है']
         self.assertEqual(sess._turn('name', audio)[1], 'village')        # a plain name is taken as it was heard
         for step in ('village', 'machine', 'size'):
             sess._turn(step, audio)
         self.assertEqual(sess._turn('when', audio)[1], 'confirm')
-        self.assertEqual(sess._turn('confirm', b'', '9')[1], 'village')  # 9 = change: asked again
-        for step in ('village', 'machine', 'size'):
+        self.assertEqual(sess._turn('confirm', b'', '9')[1], 'name')     # 9 = change: asked again from the start
+        for step in ('name', 'village', 'machine', 'size'):
             sess._turn(step, audio)
         self.assertEqual(sess._turn('when', audio)[1], 'confirm')
         self.assertEqual(sess._turn('confirm', audio)[1], 'finish')      # spoken 'हाँ' works like 8
         a = sess._get('answers')
         self.assertEqual(a['size']['value'], 6)
         self.assertTrue(a['_confirmed'])
+
+    def test_noise_is_not_a_name(self):
+        sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL6', 'phone': '+919822200008'})
+        sess._turn('start', b'')
+        self.heard = ['कमी पड़ गई जी', 'हेलो हेलो', 'बबलू']
+        self.assertEqual(sess._turn('name', b'x' * 2000)[1], 'name')      # not a name: asked again
+        self.assertEqual(sess._turn('name', b'x' * 2000)[1], 'village')   # asked twice: move on without a name
+        self.assertFalse(sess._get('answers').get('name'))
 
     def test_unclear_answer_is_read_back(self):
         sess = self.env['dharti.voice.session'].create({'call_sid': 'CALL4', 'phone': '+919822200004'})

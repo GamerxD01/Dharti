@@ -38,6 +38,12 @@ and WhatsApp / SMS intake in Hindi.
         'views/menus.xml',
     ],
     'assets': {
+        'web._assets_primary_variables': [
+            ('prepend', 'dharti_rental/static/src/theme/primary.scss'),
+        ],
+        'web._assets_secondary_variables': [
+            ('prepend', 'dharti_rental/static/src/theme/secondary.scss'),
+        ],
         'web.assets_backend': [
             'dharti_rental/static/src/fonts/fonts.css',
             'dharti_rental/static/src/backend/**/*',

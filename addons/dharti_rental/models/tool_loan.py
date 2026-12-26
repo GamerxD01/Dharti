@@ -21,7 +21,8 @@ class DhartiToolLoan(models.Model):
     farmer_phone = fields.Char(related='farmer_id.phone')
     village_id = fields.Many2one(related='farmer_id.dharti_village_id', store=True)
     service_id = fields.Many2one('product.product', required=True, domain=[('is_dharti_service', '=', True),
-                                                                           ('dharti_unit', '=', 'day')])
+                                                                           ('dharti_unit', '=', 'day')],
+                                 default=lambda self: self.env.ref('dharti_rental.svc_small_tools', raise_if_not_found=False))
     out_at = fields.Datetime(required=True, default=fields.Datetime.now, readonly=True)
     days_agreed = fields.Integer(required=True, default=1)
     due_date = fields.Date(compute='_compute_due', store=True)

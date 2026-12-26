@@ -94,6 +94,6 @@
         <field name="name">Tool loans</field>
         <field name="res_model">dharti.tool.loan</field>
         <field name="view_mode">list,form</field>
-        <field name="context">{'search_default_out': 1, 'default_service_id': ref('dharti_rental.svc_small_tools')}</field>
+        <field name="context">{'search_default_out': 1}</field>
     </record>
 </odoo>

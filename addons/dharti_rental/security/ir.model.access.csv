@@ -1,0 +1,28 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_district_op,district op,model_dharti_district,group_dharti_operator,1,0,0,0
+access_district_mgr,district mgr,model_dharti_district,group_dharti_manager,1,1,1,1
+access_village_op,village op,model_dharti_village,group_dharti_operator,1,0,0,0
+access_village_staff,village staff,model_dharti_village,group_dharti_staff,1,1,1,0
+access_village_mgr,village mgr,model_dharti_village,group_dharti_manager,1,1,1,1
+access_group_op,group op,model_dharti_farmer_group,group_dharti_operator,1,0,0,0
+access_group_staff,group staff,model_dharti_farmer_group,group_dharti_staff,1,1,1,1
+access_field_op,field op,model_dharti_field,group_dharti_operator,1,0,0,0
+access_field_staff,field staff,model_dharti_field,group_dharti_staff,1,1,1,1
+access_kind_op,kind op,model_dharti_machine_kind,group_dharti_operator,1,0,0,0
+access_kind_mgr,kind mgr,model_dharti_machine_kind,group_dharti_manager,1,1,1,1
+access_alloc_op,alloc op,model_dharti_allocation,group_dharti_operator,1,0,0,0
+access_alloc_staff,alloc staff,model_dharti_allocation,group_dharti_staff,1,1,1,1
+access_booking_op,booking op,model_dharti_booking,group_dharti_operator,1,1,0,0
+access_booking_staff,booking staff,model_dharti_booking,group_dharti_staff,1,1,1,0
+access_booking_mgr,booking mgr,model_dharti_booking,group_dharti_manager,1,1,1,1
+access_override_staff,override staff,model_dharti_queue_override,group_dharti_staff,1,1,1,1
+access_diesel_op,diesel op,model_dharti_diesel,group_dharti_operator,1,0,1,0
+access_diesel_staff,diesel staff,model_dharti_diesel,group_dharti_staff,1,1,1,1
+access_loan_staff,loan staff,model_dharti_tool_loan,group_dharti_staff,1,1,1,0
+access_loan_mgr,loan mgr,model_dharti_tool_loan,group_dharti_manager,1,1,1,1
+access_message_staff,message staff,model_dharti_message,group_dharti_staff,1,1,1,0
+access_message_mgr,message mgr,model_dharti_message,group_dharti_manager,1,1,1,1
+access_subsidy_mgr,subsidy mgr,model_dharti_subsidy_claim,group_dharti_manager,1,1,1,1
+access_breakdown_staff,breakdown staff,model_dharti_breakdown_wizard,group_dharti_staff,1,1,1,1
+access_fleet_mgr,fleet mgr,model_dharti_fleet_setup,group_dharti_manager,1,1,1,1
+access_fleet_line_mgr,fleet line mgr,model_dharti_fleet_setup_line,group_dharti_manager,1,1,1,1

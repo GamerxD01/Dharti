@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="kind_tractor" model="dharti.machine.kind"><field name="name">Tractor</field><field name="code">tractor</field><field name="sequence">1</field></record>
+    <record id="kind_rotavator" model="dharti.machine.kind"><field name="name">Rotavator</field><field name="code">rotavator</field><field name="sequence">2</field></record>
+    <record id="kind_seed_drill" model="dharti.machine.kind"><field name="name">Seed drill</field><field name="code">seed_drill</field><field name="sequence">3</field></record>
+    <record id="kind_harvester" model="dharti.machine.kind"><field name="name">Combine harvester</field><field name="code">harvester</field><field name="sequence">4</field></record>
+    <record id="kind_straw_reaper" model="dharti.machine.kind"><field name="name">Straw reaper</field><field name="code">straw_reaper</field><field name="sequence">5</field></record>
+    <record id="kind_sprayer" model="dharti.machine.kind"><field name="name">Battery sprayer</field><field name="code">sprayer</field><field name="is_tool">True</field><field name="sequence">6</field></record>
+    <record id="kind_pump" model="dharti.machine.kind"><field name="name">Water pump</field><field name="code">pump</field><field name="is_tool">True</field><field name="sequence">7</field></record>
+</odoo>

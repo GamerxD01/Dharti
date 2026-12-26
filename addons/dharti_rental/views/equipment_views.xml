@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_equipment_form_dharti" model="ir.ui.view">
+        <field name="name">maintenance.equipment.form.dharti</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <header invisible="not is_dharti_machine">
+                    <button name="action_dharti_breakdown" type="object" string="Report breakdown" class="btn-danger"
+                            invisible="dharti_status == 'down'"/>
+                    <button name="action_dharti_back_in_service" type="object" string="Back in service"
+                            invisible="dharti_status == 'ready'"/>
+                    <field name="dharti_status" widget="statusbar"/>
+                </header>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Rental" name="dharti">
+                    <group>
+                        <group>
+                            <field name="is_dharti_machine"/>
+                            <field name="dharti_kind_id" invisible="not is_dharti_machine" required="is_dharti_machine"/>
+                            <field name="dharti_registration" invisible="not is_dharti_machine or dharti_is_tool"/>
+                            <field name="dharti_base_village_id" invisible="not is_dharti_machine"/>
+                            <field name="dharti_cost_price" invisible="not is_dharti_machine"/>
+                            <field name="dharti_is_tool" invisible="1"/>
+                        </group>
+                        <group string="Engine hours" invisible="not is_dharti_machine or dharti_is_tool">
+                            <field name="dharti_engine_hours"/>
+                            <field name="dharti_service_interval"/>
+                            <field name="dharti_last_service_hours"/>
+                            <field name="dharti_hours_to_service" decoration-danger="dharti_service_due"/>
+                            <field name="dharti_service_due" invisible="1"/>
+                        </group>
+                        <group string="With farmer" invisible="not dharti_is_tool">
+                            <field name="dharti_current_loan_id"/>
+                        </group>
+                    </group>
+                    <field name="dharti_diesel_ids" invisible="not is_dharti_machine or dharti_is_tool" readonly="1">
+                        <list>
+                            <field name="filled_at"/><field name="litres" sum="Litres"/><field name="amount" sum="Diesel ₹"/>
+                            <field name="hour_meter"/><field name="booking_id"/><field name="filled_by_id"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_machine_list" model="ir.ui.view">
+        <field name="name">maintenance.equipment.list.dharti</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="dharti_status == 'down'" decoration-warning="dharti_service_due">
+                <field name="name"/>
+                <field name="dharti_kind_id"/>
+                <field name="dharti_registration" optional="show"/>
+                <field name="dharti_status" widget="badge" decoration-success="dharti_status == 'ready'"
+                       decoration-danger="dharti_status == 'down'" decoration-warning="dharti_status == 'service'"/>
+                <field name="dharti_engine_hours"/>
+                <field name="dharti_hours_to_service"/>
+                <field name="dharti_service_due" column_invisible="1"/>
+                <field name="dharti_base_village_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_machines" model="ir.actions.act_window">
+        <field name="name">Machines</field>
+        <field name="res_model">maintenance.equipment</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('is_dharti_machine', '=', True), ('dharti_is_tool', '=', False)]</field>
+        <field name="context">{'default_is_dharti_machine': True}</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_machine_list')})]"/>
+    </record>
+    <record id="action_tools" model="ir.actions.act_window">
+        <field name="name">Tools</field>
+        <field name="res_model">maintenance.equipment</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('is_dharti_machine', '=', True), ('dharti_is_tool', '=', True)]</field>
+        <field name="context">{'default_is_dharti_machine': True}</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_machine_list')})]"/>
+    </record>
+    <record id="action_diesel" model="ir.actions.act_window">
+        <field name="name">Diesel log</field>
+        <field name="res_model">dharti.diesel</field>
+        <field name="view_mode">list,pivot,graph</field>
+    </record>
+    <record id="view_diesel_list" model="ir.ui.view">
+        <field name="name">dharti.diesel.list</field>
+        <field name="model">dharti.diesel</field>
+        <field name="arch" type="xml">
+            <list editable="top">
+                <field name="filled_at"/><field name="equipment_id"/><field name="booking_id"/>
+                <field name="litres" sum="Litres"/><field name="price_per_litre"/><field name="amount" sum="₹"/>
+                <field name="hour_meter"/><field name="filled_by_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_breakdown_wizard" model="ir.ui.view">
+        <field name="name">dharti.breakdown.wizard.form</field>
+        <field name="model">dharti.breakdown.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Report breakdown">
+                <group>
+                    <field name="equipment_id" readonly="1"/>
+                    <field name="what_happened" placeholder="e.g. Belt snapped mid-field"/>
+                    <field name="mechanic_id"/>
+                    <field name="reschedule"/>
+                </group>
+                <footer>
+                    <button name="action_report" type="object" string="Report and alert" class="btn-danger"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

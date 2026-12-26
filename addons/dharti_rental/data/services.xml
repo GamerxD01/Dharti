@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rates are the ones Dharti published. Straw reaper has no published rate, so it starts at 0
+     and the bill refuses to go out until the owner sets it. -->
+<odoo noupdate="1">
+    <record id="svc_rotavator" model="product.product">
+        <field name="name">Tractor + Rotavator</field>
+        <field name="dharti_name_hi">ट्रैक्टर + रोटावेटर</field>
+        <field name="type">service</field>
+        <field name="is_dharti_service">True</field>
+        <field name="dharti_unit">hour</field>
+        <field name="list_price">1000</field>
+        <field name="dharti_kind_ids" eval="[(6, 0, [ref('kind_tractor'), ref('kind_rotavator')])]"/>
+        <field name="dharti_keywords">रोटावेटर,रोटावेटर,रोटा,जुताई,खेत तैयार,ट्रैक्टर,rotavator,rota,jutai,tractor,ploughing</field>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="svc_seed_drill" model="product.product">
+        <field name="name">Seed Drill</field>
+        <field name="dharti_name_hi">सीड ड्रिल (बोवनी)</field>
+        <field name="type">service</field>
+        <field name="is_dharti_service">True</field>
+        <field name="dharti_unit">acre</field>
+        <field name="list_price">900</field>
+        <field name="dharti_wait_for_rain">True</field>
+        <field name="dharti_kind_ids" eval="[(6, 0, [ref('kind_tractor'), ref('kind_seed_drill')])]"/>
+        <field name="dharti_keywords">सीड ड्रिल,सीडड्रिल,ड्रिल,बोवनी,बुवाई,बोनी,बोआई,seed drill,drill,bowni,buvai,sowing</field>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="svc_harvester" model="product.product">
+        <field name="name">Combine Harvester</field>
+        <field name="dharti_name_hi">कंबाइन हार्वेस्टर</field>
+        <field name="type">service</field>
+        <field name="is_dharti_service">True</field>
+        <field name="dharti_unit">acre</field>
+        <field name="list_price">2000</field>
+        <field name="dharti_kind_ids" eval="[(6, 0, [ref('kind_harvester')])]"/>
+        <field name="dharti_keywords">हार्वेस्टर,कंबाइन,कम्बाइन,कटाई,फसल काटना,harvester,combine,katai,harvest</field>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="svc_straw_reaper" model="product.product">
+        <field name="name">Straw Reaper</field>
+        <field name="dharti_name_hi">स्ट्रॉ रीपर (भूसा)</field>
+        <field name="type">service</field>
+        <field name="is_dharti_service">True</field>
+        <field name="dharti_unit">acre</field>
+        <field name="list_price">0</field>
+        <field name="dharti_kind_ids" eval="[(6, 0, [ref('kind_tractor'), ref('kind_straw_reaper')])]"/>
+        <field name="dharti_keywords">स्ट्रॉ रीपर,रीपर,भूसा,पराली,नरवाई,straw reaper,reaper,bhusa,parali,stubble</field>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="svc_small_tools" model="product.product">
+        <field name="name">Small Tools (sprayer / pump)</field>
+        <field name="dharti_name_hi">छोटे औज़ार (स्प्रेयर / पंप)</field>
+        <field name="type">service</field>
+        <field name="is_dharti_service">True</field>
+        <field name="dharti_unit">day</field>
+        <field name="list_price">300</field>
+        <field name="dharti_deposit">1000</field>
+        <field name="dharti_needs_operator">False</field>
+        <field name="dharti_kind_ids" eval="[(6, 0, [ref('kind_sprayer')])]"/>
+        <field name="dharti_keywords">स्प्रेयर,छिड़काव,दवाई,दवा,पंप,मोटर,sprayer,spray,dawai,pump</field>
+        <field name="taxes_id" eval="[(5, 0, 0)]"/>
+    </record>
+    <record id="svc_harvester" model="product.product">
+        <field name="dharti_follow_up_id" ref="svc_straw_reaper"/>
+    </record>
+</odoo>

@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_booking_list" model="ir.ui.view">
+        <field name="name">dharti.booking.list</field>
+        <field name="model">dharti.booking</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state in ('cancelled', 'billed')" decoration-info="state == 'request'">
+                <field name="queue_position" string="#" invisible="state != 'request'"/>
+                <field name="name"/>
+                <field name="request_at" optional="show"/>
+                <field name="farmer_id"/>
+                <field name="village_id"/>
+                <field name="service_id"/>
+                <field name="field_acres" string="Acres"/>
+                <field name="channel" optional="show"/>
+                <field name="waiting_for_rain" string="Waiting rain" optional="show"/>
+                <field name="start_dt"/>
+                <field name="operator_id" optional="show"/>
+                <field name="amount" sum="Total"/>
+                <field name="state" widget="badge" decoration-info="state == 'request'"
+                       decoration-primary="state == 'scheduled'" decoration-warning="state == 'in_progress'"
+                       decoration-success="state in ('done', 'billed')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_booking_form" model="ir.ui.view">
+        <field name="name">dharti.booking.form</field>
+        <field name="model">dharti.booking</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_schedule" type="object" string="Find slot and confirm" class="btn-primary"
+                            invisible="state != 'request'"/>
+                    <button name="action_open_queue_override" type="object" string="Move up (with reason)"
+                            invisible="state != 'request'" groups="dharti_rental.group_dharti_manager"/>
+                    <button name="action_unschedule" type="object" string="Back to queue" invisible="state != 'scheduled'"/>
+                    <button name="action_create_invoice" type="object" string="Create bill" class="btn-primary"
+                            invisible="state != 'done'"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state not in ('request', 'scheduled')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="request,scheduled,in_progress,done,billed"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="not waiting_for_rain">
+                        Waiting for sowing rain in <field name="village_id" readonly="1" class="d-inline"/>.
+                        The request keeps its place in the queue.
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                        <div invisible="state != 'request'">Queue position <strong><field name="queue_position"/></strong>
+                            <span invisible="not queue_reason"> · moved up: <field name="queue_reason" class="d-inline"/></span>
+                        </div>
+                    </div>
+                    <group>
+                        <group string="Farmer">
+                            <field name="farmer_id" readonly="state not in ('request',)"/>
+                            <field name="farmer_phone" widget="phone"/>
+                            <field name="field_id" readonly="state not in ('request',)" context="{'default_farmer_id': farmer_id}"/>
+                            <field name="field_acres"/>
+                            <field name="crop"/>
+                            <field name="group_id"/>
+                            <field name="parent_id" invisible="not parent_id"/>
+                        </group>
+                        <group string="Request">
+                            <field name="service_id" readonly="state not in ('request',)"/>
+                            <field name="needed_from" readonly="state not in ('request',)"/>
+                            <field name="channel" readonly="inbound_id"/>
+                            <field name="request_at"/>
+                            <field name="inbound_id" invisible="not inbound_id"/>
+                            <field name="follow_up_of_id" invisible="not follow_up_of_id"/>
+                            <field name="farmer_note" placeholder="What the farmer asked for, in their words"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Plan" name="plan">
+                            <group>
+                                <group>
+                                    <field name="planned_hours" readonly="state not in ('request',)"/>
+                                    <field name="start_dt" readonly="1"/>
+                                    <field name="end_dt" readonly="1"/>
+                                    <field name="travel_minutes"/>
+                                    <field name="travel_source"/>
+                                </group>
+                                <group>
+                                    <field name="equipment_ids" widget="many2many_tags" readonly="1"/>
+                                    <field name="operator_id" readonly="1"/>
+                                </group>
+                            </group>
+                            <field name="allocation_ids" readonly="1">
+                                <list><field name="equipment_id"/><field name="employee_id"/><field name="start_dt"/>
+                                    <field name="end_dt"/><field name="travel_minutes"/></list>
+                            </field>
+                        </page>
+                        <page string="Field record" name="job" invisible="state in ('request', 'scheduled', 'cancelled')">
+                            <group>
+                                <group string="Readings">
+                                    <field name="job_started_at"/>
+                                    <field name="job_ended_at"/>
+                                    <field name="hour_meter_start" readonly="state in ('billed',)"/>
+                                    <field name="hour_meter_end" readonly="state in ('billed',)"/>
+                                    <field name="area_done_acres" readonly="state in ('billed',)"/>
+                                    <field name="gps_acres"/>
+                                    <field name="idle_minutes" readonly="state in ('billed',)"/>
+                                    <field name="idle_reason" readonly="state in ('billed',)"/>
+                                    <field name="idle_billable" readonly="state in ('billed',)" groups="dharti_rental.group_dharti_manager"/>
+                                </group>
+                                <group string="Bill from this record">
+                                    <field name="billable_qty"/>
+                                    <field name="unit_price"/>
+                                    <field name="amount"/>
+                                    <field name="pay_by"/>
+                                    <field name="farmer_confirmed_at"/>
+                                    <field name="farmer_confirm_method"/>
+                                    <field name="invoice_id"/>
+                                    <field name="payment_state" invisible="not invoice_id"/>
+                                    <field name="operator_pay" groups="dharti_rental.group_dharti_manager"/>
+                                </group>
+                            </group>
+                            <group string="Photos">
+                                <field name="meter_start_photo" widget="image" options="{'size': [200, 150]}"/>
+                                <field name="meter_end_photo" widget="image" options="{'size': [200, 150]}"/>
+                                <field name="field_photo" widget="image" options="{'size': [200, 150]}"/>
+                                <field name="farmer_signature" widget="image" options="{'size': [200, 100]}"
+                                       invisible="not farmer_signature"/>
+                            </group>
+                            <field name="diesel_ids">
+                                <list editable="bottom"><field name="filled_at"/><field name="equipment_id"/>
+                                    <field name="litres" sum="L"/><field name="amount" sum="₹"/><field name="filled_by_id"/></list>
+                            </field>
+                        </page>
+                        <page string="Family bookings" name="children" invisible="not child_ids">
+                            <field name="child_ids"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_booking_search" model="ir.ui.view">
+        <field name="name">dharti.booking.search</field>
+        <field name="model">dharti.booking</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="farmer_id"/>
+                <field name="village_id"/>
+                <field name="service_id"/>
+                <field name="operator_id"/>
+                <filter name="queue" string="In queue" domain="[('state', '=', 'request')]"/>
+                <filter name="scheduled" string="Scheduled" domain="[('state', '=', 'scheduled')]"/>
+                <filter name="in_field" string="In field" domain="[('state', '=', 'in_progress')]"/>
+                <filter name="to_bill" string="To bill" domain="[('state', '=', 'done')]"/>
+                <separator/>
+                <filter name="today" string="Today" domain="[('start_dt', '&gt;=', context_today().strftime('%Y-%m-%d 00:00:00')), ('start_dt', '&lt;', (context_today() + relativedelta(days=1)).strftime('%Y-%m-%d 00:00:00'))]"/>
+                <group>
+                    <filter name="g_service" string="Service" context="{'group_by': 'service_id'}"/>
+                    <filter name="g_village" string="Village" context="{'group_by': 'village_id'}"/>
+                    <filter name="g_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="g_operator" string="Operator" context="{'group_by': 'operator_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_booking_calendar" model="ir.ui.view">
+        <field name="name">dharti.booking.calendar</field>
+        <field name="model">dharti.booking</field>
+        <field name="arch" type="xml">
+            <calendar date_start="start_dt" date_stop="end_dt" color="operator_id" mode="day" event_open_popup="0" quick_create="0">
+                <field name="farmer_id"/>
+                <field name="service_id"/>
+                <field name="village_id"/>
+                <field name="equipment_ids" widget="many2many_tags"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="view_booking_pivot" model="ir.ui.view">
+        <field name="name">dharti.booking.pivot</field>
+        <field name="model">dharti.booking</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="service_id" type="row"/>
+                <field name="state" type="col"/>
+                <field name="amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_booking_queue" model="ir.actions.act_window">
+        <field name="name">Queue</field>
+        <field name="res_model">dharti.booking</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_queue': 1, 'search_default_g_service': 1}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No one is waiting.</p>
+            <p>Requests from WhatsApp, SMS, missed calls and walk-ins land here, oldest first.</p></field>
+    </record>
+    <record id="action_booking_calendar" model="ir.actions.act_window">
+        <field name="name">Schedule</field>
+        <field name="res_model">dharti.booking</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="domain">[('state', 'in', ('scheduled', 'in_progress', 'done', 'billed'))]</field>
+    </record>
+    <record id="action_booking_all" model="ir.actions.act_window">
+        <field name="name">All bookings</field>
+        <field name="res_model">dharti.booking</field>
+        <field name="view_mode">list,form,pivot,calendar</field>
+    </record>
+
+    <record id="view_queue_override" model="ir.ui.view">
+        <field name="name">dharti.queue.override.form</field>
+        <field name="model">dharti.queue.override</field>
+        <field name="arch" type="xml">
+            <form string="Move up the queue">
+                <p>The reason is shown on the public queue board and kept in the booking history.</p>
+                <group><field name="booking_id" readonly="1"/><field name="reason"/></group>
+                <footer>
+                    <button name="action_apply" type="object" string="Move up" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

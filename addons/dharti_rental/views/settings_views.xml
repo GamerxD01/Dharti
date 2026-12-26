@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_dharti" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.dharti</field>
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="40"/>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Dharti Rentals" string="Dharti Rentals" name="dharti_rental" groups="base.group_system">
+                    <block title="WhatsApp Cloud API">
+                        <setting string="Account" help="From Meta for Developers → your app → WhatsApp → API Setup.">
+                            <div class="content-group">
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_wa_phone_id"/><field name="dharti_wa_phone_id" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_wa_token"/><field name="dharti_wa_token" password="True" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_wa_app_secret"/><field name="dharti_wa_app_secret" password="True" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_wa_version"/><field name="dharti_wa_version" class="col-lg-8"/></div>
+                            </div>
+                        </setting>
+                        <setting string="Webhook" help="Callback URL: https://YOUR-TUNNEL/dharti/hook/whatsapp, subscribe to 'messages'.">
+                            <div class="content-group">
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_wa_verify_token"/><field name="dharti_wa_verify_token" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_wa_template"/><field name="dharti_wa_template" class="col-lg-8" placeholder="dharti_update"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_wa_template_lang"/><field name="dharti_wa_template_lang" class="col-lg-8"/></div>
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="SMS gateway (Android phone)">
+                        <setting string="SMS Gateway for Android" help="Base URL, e.g. https://api.sms-gate.app/3rdparty/v1 (cloud) or http://PHONE-IP:8080 (local). Webhook: https://YOUR-TUNNEL/dharti/hook/sms">
+                            <div class="content-group">
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_sms_url"/><field name="dharti_sms_url" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_sms_user"/><field name="dharti_sms_user" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_sms_password"/><field name="dharti_sms_password" password="True" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_sms_signing_key"/><field name="dharti_sms_signing_key" password="True" class="col-lg-8"/></div>
+                            </div>
+                        </setting>
+                        <setting string="Missed calls" help="Phone automation (e.g. MacroDroid 'Call missed' → HTTP GET) calls https://YOUR-TUNNEL/dharti/hook/missed-call?token=TOKEN&amp;from=NUMBER">
+                            <field name="dharti_hook_token"/>
+                            <button name="action_dharti_new_hook_token" type="object" string="Generate tokens" class="btn-link"/>
+                        </setting>
+                    </block>
+                    <block title="Hindi voice notes">
+                        <setting string="Sarvam speech-to-text" help="Key from dashboard.sarvam.ai">
+                            <div class="content-group">
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_sarvam_key"/><field name="dharti_sarvam_key" password="True" class="col-lg-8"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_sarvam_model"/><field name="dharti_sarvam_model" class="col-lg-8"/></div>
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="Payments">
+                        <setting string="UPI on bills" help="Bills show a scan-to-pay QR for the amount still owed.">
+                            <div class="content-group">
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_upi_vpa"/><field name="dharti_upi_vpa" class="col-lg-8" placeholder="dharti@okaxis"/></div>
+                                <div class="row"><label class="col-lg-4" for="dharti_upi_name"/><field name="dharti_upi_name" class="col-lg-8"/></div>
+                            </div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+    <record id="action_dharti_settings" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'module': 'dharti_rental', 'bin_size': False}</field>
+    </record>
+</odoo>

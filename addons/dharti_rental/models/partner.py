@@ -1,0 +1,126 @@
+import re
+
+from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
+
+UNITS = [('acre', 'Acre'), ('bigha', 'Bigha'), ('hectare', 'Hectare')]
+HECTARE_IN_ACRES = 2.47105
+
+
+def phone_key(number):
+    """Last 10 digits of an Indian mobile number, used to match callers and senders."""
+    digits = re.sub(r'\D', '', number or '')
+    return digits[-10:] if len(digits) >= 10 else digits
+
+
+class DhartiFarmerGroup(models.Model):
+    _name = 'dharti.farmer.group'
+    _description = 'Farmer group (e.g. a sarpanch booking for families)'
+    _inherit = ['mail.thread']
+
+    name = fields.Char(required=True, tracking=True)
+    leader_id = fields.Many2one('res.partner', 'Group leader', domain=[('is_farmer', '=', True)], tracking=True)
+    village_id = fields.Many2one('dharti.village')
+    discount_pct = fields.Float('Agreed discount %', tracking=True)
+    member_ids = fields.One2many('res.partner', 'dharti_group_id')
+
+    _discount_range = models.Constraint('CHECK (discount_pct >= 0 AND discount_pct < 100)',
+                                        'Discount must be between 0 and 100.')
+
+
+class ResPartner(models.Model):
+    _inherit = 'res.partner'
+
+    is_farmer = fields.Boolean(index=True)
+    dharti_village_id = fields.Many2one('dharti.village', 'Village', index=True)
+    dharti_group_id = fields.Many2one('dharti.farmer.group', 'Farmer group')
+    dharti_field_ids = fields.One2many('dharti.field', 'farmer_id', 'Fields')
+    dharti_phone_key = fields.Char(compute='_compute_phone_key', store=True, index=True)
+    dharti_booking_ids = fields.One2many('dharti.booking', 'farmer_id')
+    dharti_booking_count = fields.Integer(compute='_compute_dharti_stats')
+    dharti_due = fields.Monetary('Amount owed', compute='_compute_dharti_stats', currency_field='currency_id')
+    dharti_lang = fields.Selection([('hi', 'Hindi'), ('en', 'English')], 'Message language', default='hi')
+
+    @api.depends('phone')
+    def _compute_phone_key(self):
+        for p in self:
+            p.dharti_phone_key = phone_key(p.phone)
+
+    def _compute_dharti_stats(self):
+        moves = self.env['account.move'].sudo()
+        for p in self:
+            p.dharti_booking_count = len(p.dharti_booking_ids)
+            unpaid = moves.search([('partner_id', '=', p.id), ('move_type', '=', 'out_invoice'),
+                                   ('state', '=', 'posted'), ('payment_state', 'in', ('not_paid', 'partial'))])
+            p.dharti_due = sum(unpaid.mapped('amount_residual'))
+
+    @api.constrains('is_farmer', 'phone')
+    def _check_farmer_phone(self):
+        for p in self.filtered('is_farmer'):
+            key = phone_key(p.phone)
+            if len(key) != 10:
+                raise ValidationError(_("Farmer %s needs a 10-digit mobile number.", p.name))
+            dup = self.search([('id', '!=', p.id), ('is_farmer', '=', True), ('dharti_phone_key', '=', key)], limit=1)
+            if dup:
+                raise ValidationError(_("This mobile number already belongs to farmer %s.", dup.name))
+
+    @api.model
+    def _dharti_find_by_phone(self, number):
+        key = phone_key(number)
+        if not key:
+            return self.browse()
+        return self.search([('dharti_phone_key', '=', key)], order='is_farmer desc, id', limit=1)
+
+    def action_dharti_bookings(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window', 'name': _('Bookings'), 'res_model': 'dharti.booking',
+            'view_mode': 'list,form', 'domain': [('farmer_id', '=', self.id)],
+            'context': {'default_farmer_id': self.id},
+        }
+
+
+class DhartiField(models.Model):
+    _name = 'dharti.field'
+    _description = 'Farmer field, saved once in acres'
+    _order = 'farmer_id, name'
+
+    name = fields.Char('Field name', required=True, default=lambda self: _('Main field'))
+    farmer_id = fields.Many2one('res.partner', required=True, ondelete='cascade', domain=[('is_farmer', '=', True)])
+    village_id = fields.Many2one('dharti.village', required=True)
+    entered_value = fields.Float('Size as told', required=True)
+    entered_unit = fields.Selection(UNITS, 'Unit as told', required=True, default='bigha')
+    area_acres = fields.Float('Area (acres)', compute='_compute_area', store=True, digits=(8, 2))
+    measured_acres = fields.Float('GPS-measured acres', digits=(8, 2), readonly=True,
+                                  help="Set from the operator's boundary walk.")
+    boundary_geojson = fields.Text(readonly=True)
+    latitude = fields.Float(digits=(9, 6))
+    longitude = fields.Float(digits=(9, 6))
+    crop = fields.Selection([('soybean', 'Soybean'), ('wheat', 'Wheat'), ('gram', 'Gram'),
+                             ('maize', 'Maize'), ('other', 'Other')])
+    notes = fields.Char()
+
+    @api.depends('entered_value', 'entered_unit', 'village_id.district_id.bigha_in_acres')
+    def _compute_area(self):
+        for f in self:
+            if f.entered_unit == 'acre':
+                f.area_acres = f.entered_value
+            elif f.entered_unit == 'hectare':
+                f.area_acres = f.entered_value * HECTARE_IN_ACRES
+            else:
+                ratio = f.village_id.district_id.bigha_in_acres
+                f.area_acres = f.entered_value * ratio if ratio else 0.0
+
+    @api.constrains('entered_unit', 'village_id', 'entered_value')
+    def _check_conversion(self):
+        for f in self:
+            if f.entered_value <= 0:
+                raise ValidationError(_("Field size must be more than zero."))
+            if f.entered_unit == 'bigha' and not f.village_id.district_id.bigha_in_acres:
+                raise ValidationError(_("Set how many acres one bigha is in district %s before saving bigha.",
+                                        f.village_id.district_id.name))
+
+    @api.depends('name', 'area_acres', 'village_id')
+    def _compute_display_name(self):
+        for f in self:
+            f.display_name = f"{f.name} · {f.area_acres:.2f} ac · {f.village_id.name or ''}"

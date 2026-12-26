@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_fleet_setup" model="ir.ui.view">
+        <field name="name">dharti.fleet.setup.form</field>
+        <field name="model">dharti.fleet.setup</field>
+        <field name="arch" type="xml">
+            <form string="Add machines in bulk">
+                <p>One line per kind. Names are numbered after any you already have.</p>
+                <field name="line_ids">
+                    <list editable="bottom">
+                        <field name="kind_id"/>
+                        <field name="count"/>
+                        <field name="prefix"/>
+                        <field name="service_interval"/>
+                        <field name="base_village_id"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_create" type="object" string="Add machines" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

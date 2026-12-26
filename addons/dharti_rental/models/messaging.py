@@ -1,0 +1,301 @@
+import base64
+import hashlib
+import hmac
+import logging
+from datetime import timedelta
+
+import requests
+
+from odoo import api, fields, models, _
+from odoo.exceptions import UserError
+
+from .partner import phone_key
+
+_logger = logging.getLogger(__name__)
+
+GRAPH = "https://graph.facebook.com/{ver}"
+SARVAM_STT = "https://api.sarvam.ai/speech-to-text"
+
+# Short, plain Hindi. {placeholders} are filled from the booking.
+TEMPLATES = {
+    'received': {
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, आपकी {service} की मांग दर्ज हो गई। नंबर {ref}। कतार में आपका स्थान {pos} है।",
+        'en': "Dharti Agri Rentals: {farmer}, your request for {service} is recorded. Ref {ref}. Queue position {pos}.",
+    },
+    'scheduled': {
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, {service} {date} को {time} बजे {field} पर पहुंचेगा। ऑपरेटर: {operator}। नंबर {ref}।",
+        'en': "Dharti Agri Rentals: {service} reaches {field} on {date} at {time}. Operator: {operator}. Ref {ref}.",
+    },
+    'cancelled': {
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, बुकिंग {ref} रद्द कर दी गई है।",
+        'en': "Dharti Agri Rentals: booking {ref} has been cancelled.",
+    },
+    'sowing_open': {
+        'hi': "धरती एग्री रेंटल्स: {village} में इस मौसम {rain} मिमी बारिश हो चुकी है। बोवनी की कतार खुल गई, आपका स्थान {pos} है।",
+        'en': "Dharti Agri Rentals: {village} has had {rain} mm rain. Sowing queue is open, your position is {pos}.",
+    },
+    'otp': {
+        'hi': "धरती एग्री रेंटल्स: {service} का काम पूरा। {qty} {unit}, कुल ₹{amount}। सहमत हों तो ऑपरेटर को यह कोड बताएं: {otp}",
+        'en': "Dharti Agri Rentals: {service} done. {qty} {unit}, total ₹{amount}. If you agree, tell the operator this code: {otp}",
+    },
+    'done': {
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, {field} पर काम पूरा हुआ। {qty} {unit}। बिल जल्द भेजेंगे।",
+        'en': "Dharti Agri Rentals: work on {field} is complete. {qty} {unit}. Bill to follow.",
+    },
+    'billed': {
+        'hi': "धरती एग्री रेंटल्स: बिल {invoice}, राशि ₹{amount}। नकद, UPI या फसल बिकने के बाद भुगतान करें। धन्यवाद।",
+        'en': "Dharti Agri Rentals: bill {invoice}, amount ₹{amount}. Pay by cash, UPI or after the crop is sold.",
+    },
+    'follow_up': {
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, पराली न जलाएं, वरना किसान सम्मान निधि रुक सकती है। {field} के लिए {service} बुक करने हेतु 1 लिखकर भेजें।",
+        'en': "Dharti Agri Rentals: do not burn stubble. Reply 1 to book {service} for {field}.",
+    },
+    'breakdown': {
+        'hi': "धरती एग्री रेंटल्स: माफ़ कीजिए, मशीन खराब हो गई है। बुकिंग {ref} में देरी होगी, नया समय जल्द बताएंगे।",
+        'en': "Dharti Agri Rentals: sorry, the machine broke down. Booking {ref} is delayed; we will send a new time.",
+    },
+    'reminder': {
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, आपका ₹{amount} बकाया है (बिल {invoice})। फसल बिकने पर भुगतान करें।",
+        'en': "Dharti Agri Rentals: ₹{amount} is due on bill {invoice}.",
+    },
+    'tool_out': {
+        'hi': "धरती एग्री रेंटल्स: {tool} आपको दिया गया। जमा ₹{deposit}। {due} तक लौटाएं, देर होने पर ₹{rate} प्रति दिन।",
+        'en': "Dharti Agri Rentals: {tool} issued. Deposit ₹{deposit}. Return by {due}; late days ₹{rate} each.",
+    },
+    'tool_late': {
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, {tool} {days} दिन देर से है। कृपया आज लौटाएं।",
+        'en': "Dharti Agri Rentals: {tool} is {days} day(s) late. Please return it today.",
+    },
+    'tool_in': {
+        'hi': "धरती एग्री रेंटल्स: {tool} वापस मिला। देरी ₹{late}, नुकसान ₹{damage}। जमा में से ₹{refund} वापस।",
+        'en': "Dharti Agri Rentals: {tool} returned. Late ₹{late}, damage ₹{damage}. ₹{refund} of deposit refunded.",
+    },
+}
+
+
+def _wa_number(number):
+    key = phone_key(number)
+    return '91' + key if len(key) == 10 else key
+
+
+class DhartiMessage(models.Model):
+    _name = 'dharti.message'
+    _description = 'WhatsApp / SMS / call log'
+    _order = 'create_date desc, id desc'
+    _rec_name = 'summary'
+
+    direction = fields.Selection([('in', 'Incoming'), ('out', 'Outgoing')], required=True, index=True)
+    channel = fields.Selection([('whatsapp', 'WhatsApp'), ('sms', 'SMS'), ('missed_call', 'Missed call')],
+                               required=True)
+    kind = fields.Selection([('text', 'Text'), ('audio', 'Voice note'), ('call', 'Call'), ('other', 'Other')],
+                            default='text')
+    phone = fields.Char(required=True, index=True)
+    partner_id = fields.Many2one('res.partner', index=True)
+    body = fields.Text()
+    transcript = fields.Text('Voice note text')
+    attachment_id = fields.Many2one('ir.attachment')
+    external_id = fields.Char(index=True)
+    state = fields.Selection([
+        ('new', 'New'), ('parsed', 'Draft booking made'), ('needs_staff', 'Needs staff'), ('done', 'Handled'),
+        ('sent', 'Sent'), ('failed', 'Failed'), ('no_channel', 'Not sent: no channel set up')],
+        default='new', index=True)
+    error = fields.Text()
+    booking_id = fields.Many2one('dharti.booking', index=True)
+    parsed_json = fields.Text(readonly=True)
+    summary = fields.Char(compute='_compute_summary')
+
+    _external_uniq = models.Constraint('UNIQUE (channel, external_id)', 'Duplicate message delivery ignored.')
+
+    def _compute_summary(self):
+        for m in self:
+            text = (m.transcript or m.body or '').replace('\n', ' ')
+            m.summary = f"{m.phone} · {text[:60]}"
+
+    # ------------------------------------------------------------------ config
+    @api.model
+    def _param(self, key, default=''):
+        return self.env['ir.config_parameter'].sudo().get_param(f'dharti.{key}', default)
+
+    @api.model
+    def _wa_ready(self):
+        return bool(self._param('wa_token') and self._param('wa_phone_id'))
+
+    @api.model
+    def _sms_ready(self):
+        return bool(self._param('sms_url') and self._param('sms_user'))
+
+    # ------------------------------------------------------------------ sending
+    @api.model
+    def _render(self, partner, key, booking=None, extra=None):
+        lang = partner.dharti_lang or 'hi'
+        tpl = TEMPLATES[key].get(lang) or TEMPLATES[key]['hi']
+        vals = {'farmer': partner.name or '', 'ref': '', 'service': '', 'field': '', 'date': '', 'time': '',
+                'operator': '', 'pos': '', 'village': '', 'rain': '', 'qty': '', 'unit': '', 'amount': ''}
+        if booking:
+            from .booking import to_ist
+            svc = booking.service_id
+            unit_hi = {'hour': 'घंटे', 'acre': 'एकड़', 'day': 'दिन'}
+            vals.update({
+                'ref': booking.name, 'service': (svc.dharti_name_hi if lang == 'hi' and svc.dharti_name_hi else svc.name),
+                'field': booking.field_id.name or '', 'operator': booking.operator_id.name or '-',
+                'pos': booking.queue_position or '', 'village': booking.village_id.name or '',
+                'rain': booking.village_id.season_rain_mm, 'qty': booking.billable_qty,
+                'unit': unit_hi.get(svc.dharti_unit, '') if lang == 'hi' else (svc.dharti_unit or ''),
+                'amount': booking.amount,
+            })
+            if booking.start_dt:
+                local = to_ist(booking.start_dt)
+                vals['date'] = local.strftime('%d-%m-%Y')
+                vals['time'] = local.strftime('%I:%M %p')
+        vals.update(extra or {})
+        return tpl.format(**vals)
+
+    @api.model
+    def _send_template(self, partner, key, booking=None, extra=None):
+        if not partner or not partner.phone:
+            return False
+        text = self._render(partner, key, booking=booking, extra=extra)
+        return self._send(partner, text, booking=booking)
+
+    @api.model
+    def _send(self, partner, text, booking=None):
+        """WhatsApp if the farmer messaged us in the last 24 h (free-form allowed) or a template is set;
+        otherwise SMS through the Android gateway. Every attempt is logged, sent or not."""
+        phone = partner.phone
+        msg = self.sudo().create({'direction': 'out', 'channel': 'whatsapp', 'phone': phone, 'partner_id': partner.id,
+                                  'body': text, 'booking_id': booking.id if booking else False, 'state': 'new'})
+        errors = []
+        if self._wa_ready():
+            try:
+                msg._wa_send(text)
+                return msg
+            except Exception as e:
+                errors.append(f"WhatsApp: {e}")
+        if self._sms_ready():
+            try:
+                msg.channel = 'sms'
+                msg._sms_send(text)
+                return msg
+            except Exception as e:
+                errors.append(f"SMS: {e}")
+        msg.write({'state': 'failed' if errors else 'no_channel', 'error': "\n".join(errors) or False})
+        if booking:
+            booking.message_post(body=_("Message to farmer not delivered: %s", msg.error or _("no channel set up")))
+        return False
+
+    def _wa_in_session(self):
+        since = fields.Datetime.now() - timedelta(hours=23, minutes=50)
+        return bool(self.sudo().search_count([('direction', '=', 'in'), ('channel', '=', 'whatsapp'),
+                                              ('phone', 'like', phone_key(self.phone)), ('create_date', '>=', since)]))
+
+    def _wa_send(self, text):
+        self.ensure_one()
+        ver = self._param('wa_version', 'v21.0')
+        url = f"{GRAPH.format(ver=ver)}/{self._param('wa_phone_id')}/messages"
+        to = _wa_number(self.phone)
+        if self._wa_in_session():
+            payload = {'messaging_product': 'whatsapp', 'to': to, 'type': 'text', 'text': {'body': text}}
+        else:
+            tpl = self._param('wa_template')
+            if not tpl:
+                raise UserError(_("farmer has not messaged in 24 h and no approved template is set"))
+            payload = {'messaging_product': 'whatsapp', 'to': to, 'type': 'template', 'template': {
+                'name': tpl, 'language': {'code': self._param('wa_template_lang', 'hi')},
+                'components': [{'type': 'body', 'parameters': [{'type': 'text', 'text': text[:1000]}]}]}}
+        r = requests.post(url, json=payload, timeout=20,
+                          headers={'Authorization': f"Bearer {self._param('wa_token')}"})
+        if r.status_code >= 300:
+            raise UserError(r.text[:500])
+        wamid = (r.json().get('messages') or [{}])[0].get('id')
+        self.write({'state': 'sent', 'external_id': wamid, 'channel': 'whatsapp'})
+
+    def _sms_send(self, text):
+        self.ensure_one()
+        base = self._param('sms_url').rstrip('/')
+        r = requests.post(f"{base}/messages", timeout=20,
+                          auth=(self._param('sms_user'), self._param('sms_password')),
+                          json={'textMessage': {'text': text}, 'phoneNumbers': ['+' + _wa_number(self.phone)]})
+        if r.status_code >= 300:
+            raise UserError(r.text[:500])
+        data = r.json() if r.content else {}
+        self.write({'state': 'sent', 'external_id': data.get('id'), 'channel': 'sms'})
+
+    # ------------------------------------------------------------------ receiving
+    @api.model
+    def _wa_verify_signature(self, raw, header):
+        secret = self._param('wa_app_secret')
+        if not secret:
+            return True  # app secret not set yet: accept, but settings page warns
+        if not header or not header.startswith('sha256='):
+            return False
+        digest = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(digest, header[7:])
+
+    @api.model
+    def _sms_verify_signature(self, raw, signature, timestamp):
+        key = self._param('sms_signing_key')
+        if not key:
+            return True
+        if not signature or not timestamp:
+            return False
+        digest = hmac.new(key.encode(), raw + timestamp.encode(), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(digest, signature)
+
+    @api.model
+    def _wa_download_media(self, media_id):
+        ver = self._param('wa_version', 'v21.0')
+        headers = {'Authorization': f"Bearer {self._param('wa_token')}"}
+        meta = requests.get(f"{GRAPH.format(ver=ver)}/{media_id}", headers=headers, timeout=20)
+        meta.raise_for_status()
+        info = meta.json()
+        blob = requests.get(info['url'], headers=headers, timeout=60)
+        blob.raise_for_status()
+        return blob.content, info.get('mime_type', 'audio/ogg')
+
+    @api.model
+    def _transcribe(self, content, mimetype):
+        key = self._param('sarvam_key')
+        if not key:
+            raise UserError(_("Sarvam API key not set"))
+        ext = 'ogg' if 'ogg' in mimetype else mimetype.split('/')[-1].split(';')[0]
+        r = requests.post(SARVAM_STT, headers={'api-subscription-key': key}, timeout=90,
+                          files={'file': (f'note.{ext}', content, mimetype.split(';')[0])},
+                          data={'model': self._param('sarvam_model', 'saaras:v3'), 'language_code': 'hi-IN'})
+        if r.status_code >= 300:
+            raise UserError(r.text[:500])
+        return r.json().get('transcript', '')
+
+    @api.model
+    def _ingest(self, channel, phone, body=None, kind='text', external_id=None, audio=None):
+        """Log an incoming message once, transcribe voice notes, and turn it into a draft booking."""
+        if external_id and self.sudo().search_count([('channel', '=', channel), ('external_id', '=', external_id)]):
+            return self.browse()
+        partner = self.env['res.partner'].sudo()._dharti_find_by_phone(phone)
+        msg = self.sudo().create({'direction': 'in', 'channel': channel, 'phone': phone, 'body': body, 'kind': kind,
+                                  'external_id': external_id, 'partner_id': partner.id or False})
+        if audio:
+            content, mimetype = audio
+            att = self.env['ir.attachment'].sudo().create({
+                'name': f'voice-{external_id or msg.id}.ogg', 'datas': base64.b64encode(content),
+                'mimetype': mimetype, 'res_model': 'dharti.message', 'res_id': msg.id})
+            msg.attachment_id = att
+            try:
+                msg.transcript = self._transcribe(content, mimetype)
+            except Exception as e:
+                msg.write({'state': 'needs_staff', 'error': f"Transcription failed: {e}"})
+                return msg
+        self.env['dharti.intake']._process(msg)
+        return msg
+
+    def action_retry_transcription(self):
+        for m in self.filtered(lambda x: x.attachment_id):
+            m.transcript = self._transcribe(base64.b64decode(m.attachment_id.datas), m.attachment_id.mimetype)
+            m.error = False
+            self.env['dharti.intake']._process(m)
+
+    def action_reprocess(self):
+        for m in self.filtered(lambda x: x.direction == 'in'):
+            self.env['dharti.intake']._process(m)
+
+    def action_mark_done(self):
+        self.write({'state': 'done'})

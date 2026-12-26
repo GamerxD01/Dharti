@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="operator_app" name="Dharti operator app">
+        <t t-out="'&lt;!DOCTYPE html&gt;'"/>
+        <html lang="hi">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+                <meta name="theme-color" content="#1E1A15"/>
+                <title>धरती · ऑपरेटर</title>
+                <link rel="manifest" href="/dharti/app/manifest.webmanifest"/>
+                <link rel="icon" href="/dharti_rental/static/description/icon.png"/>
+                <link rel="stylesheet" href="/dharti_rental/static/src/fonts/fonts.css"/>
+                <link rel="stylesheet" href="/dharti_rental/static/src/app/app.css"/>
+            </head>
+            <body>
+                <div id="app" t-att-data-operator="operator.name"/>
+                <noscript>JavaScript चालू करें।</noscript>
+                <script src="/dharti_rental/static/src/app/app.js"/>
+            </body>
+        </html>
+    </template>
+
+    <template id="app_not_operator" name="Not an operator">
+        <t t-out="'&lt;!DOCTYPE html&gt;'"/>
+        <html lang="hi">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <link rel="stylesheet" href="/dharti_rental/static/src/fonts/fonts.css"/>
+                <link rel="stylesheet" href="/dharti_rental/static/src/app/app.css"/>
+            </head>
+            <body>
+                <main class="empty">
+                    <h1>यह लॉगिन किसी ऑपरेटर से जुड़ा नहीं है</h1>
+                    <p>Office: open Employees, set this user on the operator and tick "Machine operator".</p>
+                    <a class="btn" href="/web/session/logout?redirect=/dharti/app">दूसरे लॉगिन से आएं</a>
+                </main>
+            </body>
+        </html>
+    </template>
+
+    <template id="public_queue" name="Dharti public queue">
+        <t t-out="'&lt;!DOCTYPE html&gt;'"/>
+        <html lang="hi">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <meta http-equiv="refresh" content="60"/>
+                <title>धरती · बुकिंग कतार</title>
+                <link rel="stylesheet" href="/dharti_rental/static/src/fonts/fonts.css"/>
+                <link rel="stylesheet" href="/dharti_rental/static/src/app/app.css"/>
+            </head>
+            <body class="board">
+                <header class="board-head">
+                    <div>
+                        <div class="eyebrow">धरती एग्री रेंटल्स</div>
+                        <h1>बुकिंग की कतार</h1>
+                    </div>
+                    <p class="muted">जिसने पहले मांगा, उसकी बारी पहले। कतार बदलने का हर कारण यहीं लिखा जाता है।</p>
+                </header>
+                <section class="board-grid">
+                    <t t-foreach="groups" t-as="g">
+                        <article class="ledger">
+                            <h2><t t-out="g['service'].dharti_name_hi or g['service'].name"/>
+                                <span class="count mono"><t t-out="len(g['rows'])"/></span></h2>
+                            <ol class="rows">
+                                <t t-foreach="g['rows']" t-as="b">
+                                    <li t-att-class="'row' + (' waiting' if b.waiting_for_rain else '')">
+                                        <span class="pos mono"><t t-out="b_index + 1"/></span>
+                                        <span class="who"><t t-out="(b.farmer_id.name or '').split(' ')[0]"/>
+                                            <small><t t-out="b.village_id.name"/></small></span>
+                                        <span class="when mono"><t t-out="ist(b.request_at, '%d/%m %H:%M')"/></span>
+                                        <span t-if="b.queue_reason" class="reason">आगे किया: <t t-out="b.queue_reason"/></span>
+                                        <span t-if="b.waiting_for_rain" class="reason">बारिश का इंतज़ार</span>
+                                    </li>
+                                </t>
+                                <li t-if="not g['rows']" class="row none">कोई इंतज़ार में नहीं</li>
+                            </ol>
+                        </article>
+                    </t>
+                </section>
+                <section class="ledger wide">
+                    <h2>तय काम</h2>
+                    <ol class="rows">
+                        <t t-foreach="scheduled" t-as="b">
+                            <li class="row">
+                                <span class="when mono"><t t-out="ist(b.start_dt)"/></span>
+                                <span class="who"><t t-out="(b.farmer_id.name or '').split(' ')[0]"/>
+                                    <small><t t-out="b.village_id.name"/></small></span>
+                                <span><t t-out="b.service_id.dharti_name_hi or b.service_id.name"/></span>
+                                <span class="mono"><t t-out="', '.join(b.equipment_ids.mapped('name'))"/></span>
+                            </li>
+                        </t>
+                    </ol>
+                </section>
+            </body>
+        </html>
+    </template>
+</odoo>

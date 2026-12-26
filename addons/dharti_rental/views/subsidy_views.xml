@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_subsidy_form" model="ir.ui.view">
+        <field name="name">dharti.subsidy.claim.form</field>
+        <field name="model">dharti.subsidy.claim</field>
+        <field name="arch" type="xml">
+            <form>
+                <header><field name="stage" widget="statusbar" options="{'clickable': '1'}"/></header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="Scheme name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="equipment_id"/>
+                            <field name="purchase_cost"/>
+                            <field name="subsidy_pct"/>
+                            <field name="claim_amount"/>
+                            <field name="received_amount"/>
+                        </group>
+                        <group>
+                            <field name="application_ref"/>
+                            <field name="applied_on"/>
+                            <field name="next_follow_up"/>
+                        </group>
+                    </group>
+                    <field name="notes"/>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="action_subsidy" model="ir.actions.act_window">
+        <field name="name">Subsidy claims</field>
+        <field name="res_model">dharti.subsidy.claim</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

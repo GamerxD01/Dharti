@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_district_list" model="ir.ui.view">
+        <field name="name">dharti.district.list</field>
+        <field name="model">dharti.district</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="name"/>
+                <field name="bigha_in_acres"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_district" model="ir.actions.act_window">
+        <field name="name">Districts and bigha size</field>
+        <field name="res_model">dharti.district</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Add a district and how many acres one local bigha is.</p></field>
+    </record>
+
+    <record id="view_village_list" model="ir.ui.view">
+        <field name="name">dharti.village.list</field>
+        <field name="model">dharti.village</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="name_hi"/>
+                <field name="district_id"/>
+                <field name="farmer_count"/>
+                <field name="season_rain_mm"/>
+                <field name="rain_threshold_mm" optional="hide"/>
+                <field name="sowing_open" widget="boolean"/>
+                <field name="rain_checked_at" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_village_form" model="ir.ui.view">
+        <field name="name">dharti.village.form</field>
+        <field name="model">dharti.village</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_check_rain" type="object" string="Check rain now" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="Village"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="name_hi"/>
+                            <field name="district_id"/>
+                            <field name="latitude"/>
+                            <field name="longitude"/>
+                        </group>
+                        <group string="Sowing rain">
+                            <field name="season_start"/>
+                            <field name="rain_threshold_mm"/>
+                            <field name="season_rain_mm"/>
+                            <field name="sowing_open"/>
+                            <field name="sowing_opened_on" invisible="not sowing_open"/>
+                            <field name="rain_checked_at"/>
+                        </group>
+                    </group>
+                    <field name="farmer_ids" readonly="1">
+                        <list><field name="name"/><field name="phone"/><field name="dharti_due" sum="Owed"/></list>
+                    </field>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="action_village" model="ir.actions.act_window">
+        <field name="name">Villages</field>
+        <field name="res_model">dharti.village</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

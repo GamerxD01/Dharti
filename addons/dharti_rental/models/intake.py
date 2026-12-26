@@ -1,0 +1,196 @@
+import difflib
+import json
+import re
+from datetime import timedelta
+
+from odoo import api, fields, models, _
+
+DEVANAGARI_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
+HINDI_NUMBERS = {
+    'आधा': 0.5, 'डेढ़': 1.5, 'ढाई': 2.5, 'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पांच': 5, 'पाँच': 5,
+    'छह': 6, 'छः': 6, 'सात': 7, 'आठ': 8, 'नौ': 9, 'दस': 10, 'ग्यारह': 11, 'बारह': 12, 'तेरह': 13,
+    'चौदह': 14, 'पंद्रह': 15, 'सोलह': 16, 'सत्रह': 17, 'अठारह': 18, 'उन्नीस': 19, 'बीस': 20,
+    'पच्चीस': 25, 'तीस': 30, 'चालीस': 40, 'पचास': 50,
+    'ek': 1, 'do': 2, 'teen': 3, 'char': 4, 'paanch': 5, 'panch': 5, 'chhah': 6, 'saat': 7, 'aath': 8,
+    'nau': 9, 'das': 10, 'gyarah': 11, 'barah': 12, 'bees': 20,
+}
+UNIT_WORDS = {
+    'bigha': ['बीघा', 'बिघा', 'बीघे', 'bigha', 'beegha', 'bighe'],
+    'acre': ['एकड़', 'एकर', 'एकड', 'acre', 'acres', 'ekad', 'ekar'],
+    'hectare': ['हेक्टेयर', 'hectare', 'hectares'],
+}
+CROPS = {
+    'soybean': ['सोयाबीन', 'soybean', 'soyabean'],
+    'wheat': ['गेहूं', 'गेहूँ', 'गेंहू', 'wheat', 'gehu', 'gehun'],
+    'gram': ['चना', 'chana', 'gram'],
+    'maize': ['मक्का', 'makka', 'maize'],
+}
+WHEN = {
+    0: ['आज', 'aaj', 'today'],
+    1: ['कल', 'kal', 'tomorrow'],
+    2: ['परसों', 'parso', 'parson'],
+}
+
+
+def _num(token):
+    token = token.translate(DEVANAGARI_DIGITS).strip()
+    try:
+        return float(token)
+    except ValueError:
+        return HINDI_NUMBERS.get(token.lower())
+
+
+class DhartiIntake(models.AbstractModel):
+    _name = 'dharti.intake'
+    _description = 'Turn farmer messages into draft bookings'
+
+    @api.model
+    def _parse(self, text):
+        raw = (text or '').strip()
+        low = raw.lower().translate(DEVANAGARI_DIGITS)
+        tokens = re.findall(r'[\w\.ऀ-ॿ]+', low)
+        out = {'text': raw}
+
+        # service, by keywords configured on each rental service
+        best, hits = None, 0
+        for svc in self.env['product.product'].sudo().search([('is_dharti_service', '=', True)]):
+            words = [w.strip().lower() for w in (svc.dharti_keywords or '').split(',') if w.strip()]
+            n = sum(1 for w in words if w in low)
+            if n > hits:
+                best, hits = svc, n
+        if best:
+            out['service_id'] = best.id
+
+        # area: "<number> <unit>"
+        for i, tok in enumerate(tokens):
+            unit = next((u for u, ws in UNIT_WORDS.items() if any(tok.startswith(w) for w in ws)), None)
+            if unit and i > 0:
+                value = _num(tokens[i - 1])
+                if value is None:
+                    m = re.match(r'^(\d+(?:\.\d+)?)', tokens[i - 1])
+                    value = float(m.group(1)) if m else None
+                if value:
+                    out['area'] = {'value': value, 'unit': unit}
+                    break
+        else:
+            m = re.search(r'(\d+(?:\.\d+)?)\s*(bigha|बीघा|acre|एकड़)', low)
+            if m:
+                out['area'] = {'value': float(m.group(1)),
+                               'unit': 'acre' if m.group(2) in ('acre', 'एकड़') else 'bigha'}
+
+        for crop, words in CROPS.items():
+            if any(w in low for w in words):
+                out['crop'] = crop
+                break
+
+        today = fields.Date.context_today(self)
+        for offset, words in WHEN.items():
+            if any(w in tokens for w in words):
+                out['needed_from'] = fields.Date.to_string(today + timedelta(days=offset))
+                break
+        m = re.search(r'(\d{1,2})\s*(तारीख|tarikh|tareekh)', low)
+        if m:
+            day = int(m.group(1))
+            try:
+                d = today.replace(day=day)
+                if d < today:
+                    d = (d.replace(day=1) + timedelta(days=32)).replace(day=day)
+                out['needed_from'] = fields.Date.to_string(d)
+            except ValueError:
+                pass
+
+        # village: closest name among known villages
+        villages = self.env['dharti.village'].sudo().search([])
+        names = {}
+        for v in villages:
+            for n in (v.name, v.name_hi):
+                if n:
+                    names[n.lower()] = v.id
+        for tok in tokens:
+            if len(tok) < 3:
+                continue
+            match = difflib.get_close_matches(tok, names.keys(), n=1, cutoff=0.82)
+            if match:
+                out['village_id'] = names[match[0]]
+                break
+        return out
+
+    @api.model
+    def _process(self, msg):
+        msg = msg.sudo()
+        Booking = self.env['dharti.booking'].sudo()
+        if msg.channel == 'missed_call':
+            self._needs_staff(msg, _("Missed call: call the farmer back."))
+            if msg.partner_id:
+                self.env['dharti.message']._send(msg.partner_id, "धरती एग्री रेंटल्स: आपका मिस्ड कॉल मिला। हम जल्द ही आपको कॉल करेंगे।")
+            return
+
+        text = msg.transcript or msg.body or ''
+        if text.strip() in ('1', '१') and msg.partner_id:
+            suggestion = Booking.search([('farmer_id', '=', msg.partner_id.id), ('channel', '=', 'auto'),
+                                         ('state', '=', 'request')], order='create_date desc', limit=1)
+            if suggestion:
+                suggestion.write({'channel': msg.channel, 'inbound_id': msg.id,
+                                  'farmer_note': (suggestion.farmer_note or '') + "\n" + _("Farmer replied 1 to confirm.")})
+                suggestion.message_post(body=_("Farmer confirmed the suggested booking by replying 1."))
+                suggestion._send_farmer('received')
+                msg.write({'state': 'parsed', 'booking_id': suggestion.id})
+                return
+
+        parsed = self._parse(text)
+        msg.parsed_json = json.dumps(parsed, ensure_ascii=False, default=str)
+        partner = msg.partner_id
+        if not partner:
+            if not parsed.get('village_id'):
+                self._needs_staff(msg, _("New caller; village not understood."))
+                return
+            partner = self.env['res.partner'].sudo().create({
+                'name': self.env.context.get('dharti_profile_name') or _("Farmer %s", msg.phone[-4:]),
+                'phone': msg.phone, 'is_farmer': True, 'dharti_village_id': parsed['village_id']})
+            msg.partner_id = partner
+
+        if not parsed.get('service_id'):
+            self._needs_staff(msg, _("Could not tell which machine is wanted."))
+            return
+
+        fields_ = partner.dharti_field_ids
+        field = False
+        if parsed.get('area'):
+            village = parsed.get('village_id') or partner.dharti_village_id.id or (fields_[:1].village_id.id)
+            same = fields_.filtered(lambda f: f.entered_unit == parsed['area']['unit']
+                                    and abs(f.entered_value - parsed['area']['value']) < 0.01)
+            if same:
+                field = same[0]
+            elif village:
+                district = self.env['dharti.village'].browse(village).district_id
+                if parsed['area']['unit'] != 'bigha' or district.bigha_in_acres:
+                    field = self.env['dharti.field'].sudo().create({
+                        'farmer_id': partner.id, 'village_id': village, 'name': _("Field %s", len(fields_) + 1),
+                        'entered_value': parsed['area']['value'], 'entered_unit': parsed['area']['unit'],
+                        'crop': parsed.get('crop')})
+        elif len(fields_) == 1:
+            field = fields_
+        if not field:
+            self._needs_staff(msg, _("Which field? Size or village missing."), partner=partner)
+            return
+
+        booking = Booking.create({
+            'farmer_id': partner.id, 'field_id': field.id, 'service_id': parsed['service_id'],
+            'channel': 'voice_note' if msg.kind == 'audio' else msg.channel,
+            'needed_from': parsed.get('needed_from') or fields.Date.context_today(self),
+            'farmer_note': text, 'inbound_id': msg.id,
+        })
+        if parsed.get('crop') and not field.crop:
+            field.crop = parsed['crop']
+        msg.write({'state': 'parsed', 'booking_id': booking.id})
+        booking.message_post(body=_("Draft made from %(c)s. Check details before scheduling.",
+                                    c=dict(msg._fields['channel'].selection)[msg.channel]))
+        booking._send_farmer('received')
+
+    @api.model
+    def _needs_staff(self, msg, note, partner=None):
+        # The "Needs staff" inbox lists these; nothing is booked on a guess.
+        vals = {'state': 'needs_staff', 'error': note}
+        if partner:
+            vals['partner_id'] = partner.id
+        msg.write(vals)

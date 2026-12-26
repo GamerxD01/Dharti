@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_farmer" model="ir.ui.view">
+        <field name="name">res.partner.form.dharti</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_dharti_bookings" type="object" class="oe_stat_button" icon="fa-calendar-check-o"
+                        invisible="not is_farmer">
+                    <field name="dharti_booking_count" widget="statinfo" string="Bookings"/>
+                </button>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Farmer" name="dharti_farmer">
+                    <group>
+                        <group>
+                            <field name="is_farmer"/>
+                            <field name="dharti_village_id" invisible="not is_farmer" required="is_farmer"/>
+                            <field name="dharti_group_id" invisible="not is_farmer"/>
+                            <field name="dharti_lang" invisible="not is_farmer"/>
+                        </group>
+                        <group>
+                            <field name="dharti_due" invisible="not is_farmer"/>
+                        </group>
+                    </group>
+                    <field name="dharti_field_ids" invisible="not is_farmer"
+                           context="{'default_village_id': dharti_village_id}">
+                        <list editable="bottom">
+                            <field name="name"/>
+                            <field name="village_id"/>
+                            <field name="entered_value"/>
+                            <field name="entered_unit"/>
+                            <field name="area_acres"/>
+                            <field name="measured_acres" optional="show"/>
+                            <field name="crop"/>
+                            <field name="latitude" optional="hide"/>
+                            <field name="longitude" optional="hide"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_farmer_list" model="ir.ui.view">
+        <field name="name">res.partner.list.farmer</field>
+        <field name="model">res.partner</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="phone"/>
+                <field name="dharti_village_id"/>
+                <field name="dharti_group_id" optional="show"/>
+                <field name="dharti_booking_count"/>
+                <field name="dharti_due"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_farmer_search" model="ir.ui.view">
+        <field name="name">res.partner.search.farmer</field>
+        <field name="model">res.partner</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="phone"/>
+                <field name="dharti_village_id"/>
+                <group><filter name="by_village" string="Village" context="{'group_by': 'dharti_village_id'}"/></group>
+            </search>
+        </field>
+    </record>
+    <record id="action_farmer" model="ir.actions.act_window">
+        <field name="name">Farmers</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('is_farmer', '=', True)]</field>
+        <field name="context">{'default_is_farmer': True, 'default_dharti_lang': 'hi'}</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_farmer_list')})]"/>
+        <field name="search_view_id" ref="view_farmer_search"/>
+    </record>
+
+    <record id="view_group_form" model="ir.ui.view">
+        <field name="name">dharti.farmer.group.form</field>
+        <field name="model">dharti.farmer.group</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="e.g. Sarpanch group, Pipliya"/></h1></div>
+                    <group>
+                        <field name="leader_id"/>
+                        <field name="village_id"/>
+                        <field name="discount_pct"/>
+                    </group>
+                    <field name="member_ids" readonly="1">
+                        <list><field name="name"/><field name="phone"/><field name="dharti_village_id"/></list>
+                    </field>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="action_farmer_group" model="ir.actions.act_window">
+        <field name="name">Farmer groups</field>
+        <field name="res_model">dharti.farmer.group</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

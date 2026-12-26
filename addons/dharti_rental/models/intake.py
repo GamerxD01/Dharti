@@ -151,6 +151,9 @@ class DhartiIntake(models.AbstractModel):
             return
 
         text = (msg.transcript or msg.body or '').strip()
+        if msg.kind == 'audio' and len(text) < 3:
+            self._needs_staff(msg, _("Voice note had no words we could hear."), reply='retry_audio')
+            return
         if not msg.partner_id and text.lower().strip(' .!?') in self.COMMANDS['help'] + ('hi', 'hello', 'namaste', 'नमस्ते'):
             # a new sender saying hello or asking for help gets the how-to-book reply
             self._needs_staff(msg, _("New sender asked for help."))
@@ -174,9 +177,13 @@ class DhartiIntake(models.AbstractModel):
             parsed['service_id'] = self.env.context['dharti_service_id']
         msg.parsed_json = json.dumps(parsed, ensure_ascii=False, default=str)
         partner = msg.partner_id
+        if not (parsed.get('service_id') or parsed.get('area') or parsed.get('village_id')):
+            # nothing that looks like a booking (e.g. "namaste bhaiya"): explain how to book
+            self._needs_staff(msg, _("Message did not look like a booking."), reply='help')
+            return
         if not partner:
             if not parsed.get('village_id'):
-                self._needs_staff(msg, _("New caller; village not understood."))
+                self._needs_staff(msg, _("New caller; village not understood."), reply='retry_village')
                 return
             partner = self.env['res.partner'].sudo().create({
                 'name': self.env.context.get('dharti_profile_name') or _("Farmer %s", msg.phone[-4:]),
@@ -184,7 +191,7 @@ class DhartiIntake(models.AbstractModel):
             msg.partner_id = partner
 
         if not parsed.get('service_id'):
-            self._needs_staff(msg, _("Could not tell which machine is wanted."))
+            self._needs_staff(msg, _("Could not tell which machine is wanted."), reply='retry_machine')
             return
 
         fields_ = partner.dharti_field_ids
@@ -205,7 +212,8 @@ class DhartiIntake(models.AbstractModel):
         elif len(fields_) == 1:
             field = fields_
         if not field:
-            self._needs_staff(msg, _("Which field? Size or village missing."), partner=partner)
+            self._needs_staff(msg, _("Which field? Size or village missing."), partner=partner,
+                              reply='retry_size' if parsed.get('village_id') or partner.dharti_village_id else 'retry_village')
             return
 
         booking = Booking.create({
@@ -280,7 +288,7 @@ class DhartiIntake(models.AbstractModel):
         return True
 
     @api.model
-    def _needs_staff(self, msg, note, partner=None):
+    def _needs_staff(self, msg, note, partner=None, reply='help'):
         # The "Needs staff" inbox lists these; nothing is booked on a guess.
         vals = {'state': 'needs_staff', 'error': note}
         if partner:
@@ -291,8 +299,11 @@ class DhartiIntake(models.AbstractModel):
             # tell them the format; staff still sees the message
             target = who or self.env['res.partner'].new({'name': '', 'phone': msg.phone, 'dharti_lang': 'hi'})
             Msg = self.env['dharti.message']
+            heard = (msg.transcript or msg.body or '').strip()
+            heard = heard if len(heard) <= 80 else heard[:77] + '...'
+            extra = {'heard': heard}  # quote back what we understood, so they know what to fix
             if msg.channel == 'whatsapp':  # they just wrote to us, so a WhatsApp reply is allowed
-                Msg._send(target, Msg._render(target, 'help'), sms_text=Msg._render(target, 'help', channel='sms'),
-                          channel='whatsapp')
+                Msg._send(target, Msg._render(target, reply, extra=extra),
+                          sms_text=Msg._render(target, reply, extra=extra, channel='sms'), channel='whatsapp')
             else:
-                Msg._send(target, Msg._render(target, 'help', channel='sms'))
+                Msg._send(target, Msg._render(target, reply, extra=extra, channel='sms'))

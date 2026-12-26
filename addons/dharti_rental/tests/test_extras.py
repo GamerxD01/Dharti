@@ -127,3 +127,49 @@ class TestExtras(TransactionCase):
         self.assertEqual(parsed.get('village_id'), v.id)
         self.assertEqual(parsed.get('service_id'), self.env.ref('dharti_rental.svc_seed_drill').id)
         self.assertEqual(parsed['area'], {'value': 8.0, 'unit': 'bigha'})
+
+    def _replies(self, **ingest):
+        sent = []
+        with patch.object(type(self.env['dharti.message']), '_send',
+                          lambda self, p, text, *a, **k: sent.append((text, k.get('sms_text')))), \
+                patch.object(type(self.env['dharti.message']), '_transcribe',
+                             lambda self, c, m: ingest.pop('transcript')):
+            m = self.env['dharti.message']._ingest('whatsapp', '+919555511111', kind='audio',
+                                                    external_id=ingest.pop('ext'), audio=(b'x' * 2000, 'audio/ogg'))
+        return m, sent
+
+    def test_voice_note_unknown_village_says_so(self):
+        m, sent = self._replies(transcript='सीड ड्रिल चाहिए आठ बीघा झुमरीतलैया कल', ext='vn1')
+        self.assertEqual(m.state, 'needs_staff')
+        text, sms = sent[0]
+        self.assertIn('गाँव का नाम समझ नहीं आया', text)
+        self.assertIn('झुमरीतलैया', text)  # quotes back what it heard
+        self.assertIn('गाँव समझ नहीं आया', sms)
+
+    def test_voice_note_unknown_machine_says_so(self):
+        m, sent = self._replies(transcript='गुलावट में आठ बीघा कल कुछ चाहिए', ext='vn2')
+        self.assertIn('कौन सी मशीन', sent[0][0])
+
+    def test_silent_voice_note_says_so(self):
+        m, sent = self._replies(transcript='', ext='vn3')
+        self.assertEqual(m.state, 'needs_staff')
+        self.assertIn('साफ़ सुनाई नहीं दिया', sent[0][0])
+
+    def test_voice_note_booked_confirmation_has_details(self):
+        gulawat = self.env['dharti.village'].search([('name', '=', 'Gulawat')], limit=1) or self.env['dharti.village'].create(
+            {'name': 'Gulawat', 'name_hi': 'गुलावट', 'district_id': self.village.district_id.id})
+        captured = []
+        real_render = type(self.env['dharti.message'])._render
+
+        def spy(self, partner, key, booking=None, extra=None, channel='whatsapp'):
+            out = real_render(self, partner, key, booking=booking, extra=extra, channel=channel)
+            captured.append((key, out))
+            return out
+        with patch.object(type(self.env['dharti.message']), '_render', spy):
+            m, sent = self._replies(transcript='सीड ड्रिल चाहिए, आठ बीघा, गोलावाट, कल', ext='vn4')
+        self.assertEqual(m.state, 'parsed')
+        self.assertEqual(m.booking_id.field_id.village_id, gulawat)
+        received = [out for key, out in captured if key == 'received']
+        self.assertTrue(received)
+        self.assertIn('3.2 एकड़', received[0])  # 8 bigha x 0.4 acre
+        self.assertIn(m.booking_id.name, received[0])

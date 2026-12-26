@@ -24,8 +24,31 @@ SARVAM_STT = "https://api.sarvam.ai/speech-to-text"
 # Short, plain Hindi. {placeholders} are filled from the booking.
 TEMPLATES = {
     'received': {
-        'hi': "धरती एग्री रेंटल्स: {farmer} जी, आपकी {service} की मांग दर्ज हो गई। नंबर {ref}। कतार में आपका स्थान {pos} है।",
-        'en': "Dharti Agri Rentals: {farmer}, your request for {service} is recorded. Ref {ref}. Queue position {pos}.",
+        'hi': "धरती एग्री रेंटल्स: {farmer} जी, आपकी बुकिंग दर्ज हो गई — {service}, {acres} एकड़, {village}, {needed} से। "
+              "नंबर {ref}, कतार में आपका स्थान {pos}। कुछ गलत हो तो फिर से भेजें। मशीन का समय तय होते ही बताएँगे।",
+        'en': "Dharti Agri Rentals: {farmer}, booked — {service}, {acres} acres, {village}, from {needed}. "
+              "Ref {ref}, queue position {pos}. If anything is wrong, send it again. We will tell you the time.",
+    },
+    'retry_village': {
+        'hi': 'धरती: आपकी बात मिली — "{heard}"। पर गाँव का नाम समझ नहीं आया। कृपया फिर से भेजें और गाँव का नाम साफ़ बोलें। '
+              'जैसे: सीड ड्रिल, 8 बीघा, गुलावट, कल।',
+        'en': 'Dharti: we got "{heard}", but not the village. Please send again and say the village clearly, '
+              'e.g. seed drill, 8 bigha, Gulawat, tomorrow.',
+    },
+    'retry_machine': {
+        'hi': 'धरती: आपकी बात मिली — "{heard}"। पर कौन सी मशीन चाहिए, यह समझ नहीं आया। मशीनें: रोटावेटर, सीड ड्रिल, '
+              'कंबाइन हार्वेस्टर, स्ट्रॉ रीपर, स्प्रेयर या पंप। कृपया फिर से भेजें।',
+        'en': 'Dharti: we got "{heard}", but not which machine. Machines: rotavator, seed drill, combine harvester, '
+              'straw reaper, sprayer or pump. Please send again.',
+    },
+    'retry_size': {
+        'hi': 'धरती: आपकी बात मिली — "{heard}"। पर खेत कितने बीघा या एकड़ है, यह समझ नहीं आया। कृपया फिर से भेजें, जैसे: 8 बीघा।',
+        'en': 'Dharti: we got "{heard}", but not the field size. Please send again, e.g. 8 bigha.',
+    },
+    'retry_audio': {
+        'hi': 'धरती: आपका वॉइस नोट साफ़ सुनाई नहीं दिया। कृपया शांत जगह से फिर भेजें, या लिखकर भेजें: मशीन, बीघा, गाँव, दिन।',
+        'en': 'Dharti: we could not hear your voice note. Please send it again from a quiet place, '
+              'or write: machine, bigha, village, day.',
     },
     'scheduled': {
         'hi': "धरती एग्री रेंटल्स: {farmer} जी, {service} {date} को {time} बजे {field} पर पहुंचेगा। ऑपरेटर: {operator}। नंबर {ref}।",
@@ -77,7 +100,11 @@ TEMPLATES = {
     },
 }
 
-SMS_TEMPLATES = {'received': 'धरती: {ref} दर्ज। {service}, कतार में {pos}वां नंबर।',
+SMS_TEMPLATES = {'received': 'धरती: {ref} दर्ज। {service}, {acres} एकड़, {village}, {needed} से। कतार में {pos}वां।',
+    'retry_village': 'धरती: गाँव समझ नहीं आया। फिर भेजें, जैसे: सीड ड्रिल 8 बीघा गुलावट कल',
+    'retry_machine': 'धरती: मशीन समझ नहीं आई। लिखें: रोटावेटर/सीड ड्रिल/हार्वेस्टर/रीपर/स्प्रेयर, बीघा, गाँव, दिन',
+    'retry_size': 'धरती: खेत का आकार समझ नहीं आया। फिर भेजें, जैसे: सीड ड्रिल 8 बीघा गुलावट कल',
+    'retry_audio': 'धरती: आवाज़ साफ़ नहीं आई। फिर से बोलें या लिखें: मशीन बीघा गाँव दिन',
     'scheduled': 'धरती: {service} {date} {time} को {field} पर। ऑपरेटर {operator}। {ref}',
     'cancelled': 'धरती: बुकिंग {ref} रद्द।',
     'sowing_open': 'धरती: {village} में {rain}मिमी बारिश। बोवनी शुरू, आपका नंबर {pos}।',
@@ -202,7 +229,8 @@ class DhartiMessage(models.Model):
             tpl = TEMPLATES[key].get(lang) or TEMPLATES[key]['hi']
         vals = {'farmer': partner.name or '', 'ref': '', 'service': '', 'field': '', 'date': '', 'time': '',
                 'operator': '', 'pos': '', 'village': '', 'rain': '', 'qty': '', 'unit': '', 'amount': '',
-                'upi': self.env.company.l10n_in_upi_id or '-', 'pending': '-', 'tools': '-', 'invoice': ''}
+                'upi': self.env.company.l10n_in_upi_id or '-', 'pending': '-', 'tools': '-', 'invoice': '',
+                'acres': '', 'needed': '', 'heard': ''}
         if booking:
             from .booking import to_ist
             svc = booking.service_id
@@ -214,6 +242,8 @@ class DhartiMessage(models.Model):
                 'rain': booking.village_id.season_rain_mm, 'qty': booking.billable_qty,
                 'unit': unit_hi.get(svc.dharti_unit, '') if lang == 'hi' else (svc.dharti_unit or ''),
                 'amount': booking.amount,
+                'acres': f"{booking.field_id.area_acres:g}" if booking.field_id else '',
+                'needed': booking.needed_from.strftime('%d-%m') if booking.needed_from else '',
             })
             if booking.start_dt:
                 local = to_ist(booking.start_dt)
@@ -607,7 +637,7 @@ class DhartiMessage(models.Model):
             try:
                 msg.transcript = self._transcribe(content, mimetype)
             except Exception as e:
-                msg.write({'state': 'needs_staff', 'error': f"Transcription failed: {e}"})
+                self.env['dharti.intake']._needs_staff(msg, f"Transcription failed: {e}", reply='retry_audio')
                 return msg
         self.env['dharti.intake']._process(msg)
         return msg

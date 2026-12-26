@@ -194,7 +194,8 @@ class DhartiMessage(models.Model):
     external_id = fields.Char(index=True)
     state = fields.Selection([
         ('new', 'New'), ('parsed', 'Draft booking made'), ('needs_staff', 'Needs staff'), ('done', 'Handled'),
-        ('sent', 'Sent'), ('failed', 'Failed'), ('no_channel', 'Not sent: no channel set up')],
+        ('sent', 'Sent'), ('failed', 'Failed'), ('no_channel', 'Not sent: no channel set up'),
+        ('demo', 'Demo farmer: not sent')],
         default='new', index=True)
     error = fields.Text()
     booking_id = fields.Many2one('dharti.booking', index=True)
@@ -254,7 +255,7 @@ class DhartiMessage(models.Model):
             tpl = SMS_TEMPLATES[key]
         else:
             tpl = TEMPLATES[key].get(lang) or TEMPLATES[key]['hi']
-        vals = {'farmer': partner.name or '', 'ref': '', 'service': '', 'field': '', 'date': '', 'time': '',
+        vals = {'farmer': ((partner.dharti_name_hi or partner.name) if lang == 'hi' else partner.name) or '', 'ref': '', 'service': '', 'field': '', 'date': '', 'time': '',
                 'operator': '', 'pos': '', 'village': '', 'rain': '', 'qty': '', 'unit': '', 'amount': '',
                 'upi': self.env.company.l10n_in_upi_id or '-', 'pending': '-', 'tools': '-', 'invoice': '',
                 'acres': '', 'needed': '', 'heard': '', 'spoken_date': '', 'spoken_time': ''}
@@ -303,6 +304,11 @@ class DhartiMessage(models.Model):
     def _send_template(self, partner, key, booking=None, extra=None):
         if not partner or not partner.phone:
             return False
+        if partner.dharti_demo:  # demo farmers have made-up numbers: log what would be said, send nothing
+            return self.sudo().create({'direction': 'out', 'channel': 'sms', 'phone': partner.phone,
+                                       'partner_id': partner.id, 'booking_id': booking.id if booking else False,
+                                       'body': self._render(partner, key, booking=booking, extra=extra, channel='sms'),
+                                       'state': 'demo', 'dharti_demo': True})
         if key in CALL_TEMPLATES and self._confirm_calls_ready():
             spoken = self._render(partner, key, booking=booking, extra=extra, channel='call')
             sms_text = self._render(partner, key, booking=booking, extra=extra, channel='sms')
@@ -318,6 +324,10 @@ class DhartiMessage(models.Model):
     @api.model
     def _send(self, partner, text, booking=None, sms_text=None, channel=None):
         """Send on the chosen channel, fall back to SMS, and log every attempt, sent or not."""
+        if getattr(partner, 'dharti_demo', False):
+            return self.sudo().create({'direction': 'out', 'channel': 'sms', 'phone': partner.phone, 'partner_id': partner.id,
+                                       'body': text, 'booking_id': booking.id if booking else False,
+                                       'state': 'demo', 'dharti_demo': True})
         channel = channel or self._channel_for(partner)
         msg = self.sudo().create({'direction': 'out', 'channel': channel, 'phone': partner.phone,
                                   'partner_id': partner.id, 'body': text, 'sms_fallback_text': sms_text or False,
@@ -596,6 +606,8 @@ class DhartiMessage(models.Model):
     def _confirm_call(self, partner, spoken, sms_text, booking=None):
         """Phone the farmer and read the message in Hindi (said twice). Returns the logged call, or False
         if the call could not be placed, so the caller sends SMS instead."""
+        if getattr(partner, 'dharti_demo', False):
+            return False
         if self._param('confirm_call_via', 'exotel') == 'exotel':
             return self._exotel_confirm_call(partner, spoken, sms_text, booking)
         from xml.sax.saxutils import escape

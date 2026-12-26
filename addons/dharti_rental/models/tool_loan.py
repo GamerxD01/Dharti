@@ -69,6 +69,7 @@ class DhartiToolLoan(models.Model):
             l.env['dharti.message']._send_template(l.farmer_id, 'tool_out', extra={
                 'tool': l.equipment_id.name, 'deposit': l.deposit, 'due': l.due_date.strftime('%d-%m-%Y'),
                 'rate': l.daily_rate})
+            l.equipment_id.sudo().dharti_status = 'lent'
             if l.booking_id.state == 'request':
                 l.booking_id.write({'state': 'in_progress'})
                 l.booking_id.message_post(body=_("Tool handed over: %s.", l.name))
@@ -119,6 +120,8 @@ class DhartiToolLoan(models.Model):
             if l.condition_in in ('damaged', 'missing_parts') and not l.damage_amount:
                 raise ValidationError(_("Enter the repair cost for the damage."))
             l.write({'state': 'returned', 'returned_at': fields.Datetime.now()})
+            if l.equipment_id.dharti_status == 'lent':
+                l.equipment_id.dharti_status = 'ready'
             if l.condition_in in ('damaged', 'missing_parts'):
                 self.env['maintenance.request'].create({
                     'name': _("%(t)s returned %(c)s by %(f)s", t=l.equipment_id.name,
@@ -145,7 +148,8 @@ class DhartiToolLoan(models.Model):
                                      'quantity': 1, 'price_unit': l.extra_damage, 'tax_ids': [(6, 0, [])]}))
             move = self.env['account.move'].create({
                 'move_type': 'out_invoice', 'partner_id': l.farmer_id.id,
-                'invoice_date': fields.Date.context_today(l), 'invoice_line_ids': lines,
+                'invoice_date': self.env.context.get('dharti_invoice_date') or fields.Date.context_today(l),
+                'invoice_line_ids': lines,
                 'narration': _("Deposit ₹%(d)s · damage ₹%(m)s taken from it · ₹%(r)s returned to farmer",
                                d=l.deposit, m=min(l.damage_amount, l.deposit), r=l.refund_amount)})
             move.action_post()

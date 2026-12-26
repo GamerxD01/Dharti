@@ -107,6 +107,14 @@ class ResConfigSettings(models.TransientModel):
                 'params': {'title': _("WhatsApp connected"), 'type': 'success', 'sticky': True,
                            'message': _("Messages to this WhatsApp number now go to: %s. Send a WhatsApp message to test.", names)}}
 
+    def action_dharti_load_demo(self):
+        self.env['dharti.demo']._load()
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
+
+    def action_dharti_remove_demo(self):
+        self.env['dharti.demo']._remove()
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
+
     def action_dharti_prepare_questions(self):
         """Make the Hindi voice for the guided call's fixed questions now, so the first caller does not wait."""
         from .voice_session import PROMPTS

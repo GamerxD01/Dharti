@@ -95,6 +95,6 @@
         <field name="name">Tools given out</field>
         <field name="res_model">dharti.tool.loan</field>
         <field name="view_mode">list,form</field>
-        <field name="context">{'search_default_out': 1}</field>
+        <field name="context">{'group_by': ['state']}</field>
     </record>
 </odoo>

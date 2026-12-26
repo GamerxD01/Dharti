@@ -364,6 +364,10 @@ erDiagram
     MESSAGE }o--o| FARMER : "from / to"
     MESSAGE }o--o| BOOKING : "made"
     MACHINE ||--o{ SUBSIDY : "claimed for"
+    OPERATOR ||--o{ MACHINE : "has it now"
+    BOOKING ||--o{ MACHINE : "running now"
+    REPAIR ||--o{ SPARE_MOVE : "parts fitted"
+    BOOKING ||--o| TOOL_LOAN : "answered by"
 ```
 
 | Odoo model | What it holds |
@@ -377,6 +381,32 @@ erDiagram
 | `dharti.tool.loan` | Out and back, condition, deposit, late days, refund |
 | `dharti.message` | Every message in and out: channel, text, voice note text, state, errors, SMS fallback |
 | `dharti.spare.part`, `dharti.subsidy`, `dharti.diesel` | Spares and their stock moves, subsidy claims, diesel fills |
+
+### 5.1 One change, every screen
+
+Nothing is copied between screens; each number is read from the record that owns it.
+
+| When this happens | These change by themselves |
+|---|---|
+| Operator presses **Start job** (My jobs, or the phone app) | Booking → *In field*; its machines → *In a field* with that operator; Home "Today's jobs"; Machines page; live page |
+| Operator presses **Finish job** | Engine hours on each machine; diesel fill linked to the job and machine; service-due warning; operator's job hours and pay due; booking → *Work done* |
+| Office presses **Create bill** | Posted invoice; Home "Farmers owe"; money chart; machine *Earned* and *profit*; operator *Brought in* |
+| Farmer pays (Odoo payment) | Bill → paid / partly paid; Home "Farmers owe"; collected bar in the chart |
+| Tool goes out / comes back | Tool → *With a farmer* / *Ready* (or *At service* if damaged, which opens a repair); request leaves the waiting list |
+| Breakdown reported | Machine → *Broken*; waiting jobs moved to a free machine of the same kind; repair opened |
+| Part fitted in a repair | Store stock; the machine's *parts cost* and profit |
+
+Money per machine is computed from its jobs (each job's bill split across the machines it used), minus operator
+pay, diesel and parts fitted. Graph and pivot views on bookings and diesel use stored amounts, so they group by
+machine, operator, village, service or week.
+
+### 5.2 Demo season
+
+`dharti.demo` (Settings → Demo data) builds ten weeks of activity through the same models and rules: the
+`EXCLUDE` constraints refuse any double booking, jobs move engine hours, bills are posted invoices and payments are
+reconciled the way Odoo does it. Every record it makes carries `dharti_demo = True`; demo farmers' messages are logged
+as *Demo farmer: not sent* and never reach a provider. *Remove demo data* deletes those records and restores engine
+hours, loans and the straw-reaper price it set.
 
 ---
 
@@ -422,9 +452,10 @@ next. Home is a to-do list with one button per job, and the menus have five plai
 **Why a Hindi / English switch and not only Hindi?** The owner may read English, the staff may not. Each person
 picks their own, and it changes the whole app through Odoo's translation system (`i18n/hi.po`), not just one page.
 
-**Why no demo data?** The problem statement gives real numbers: 8 tractors, 5 seed drills, 2 harvesters,
-2 straw reapers, 10 operators, 4 published rates and 40 villages near Indore. Those are loaded on install, and
-everything else comes from real calls and messages.
+**Why a demo season, and why it can be removed?** The install loads only what the problem statement gives: the fleet,
+the 4 published rates and 40 villages near Indore. An empty dashboard can't show a judge what a season looks like, so
+one button fills ten weeks of activity through the same rules, and one button takes it out again. Demo farmers are
+flagged and are never sent anything, so the real phone line, WhatsApp and SMS stay live beside it.
 
 ---
 
@@ -442,7 +473,7 @@ flowchart LR
 ```
 
 1. **Odoo and the database**: `docker compose up -d`, create a database with country India, and install the module.
-   Installing loads the fleet, rates, operators and villages, and turns on Hindi.
+   Installing loads the fleet, rates and villages, and turns on Hindi. Settings → Demo data adds a demo season.
 2. **Tunnels**: run `cloudflared tunnel --url http://localhost:8069` and `--url http://localhost:8765`. The two
    HTTPS URLs go into Exotel and Meta. Quick tunnels get a new URL after a restart.
 3. **Exotel**:
@@ -476,7 +507,7 @@ shared token, and the token can be changed in Settings at any time.
 
 ## 9. How it is tested
 
-- **54 automated tests** (Odoo test framework) cover:
+- **56 automated tests** (Odoo test framework) cover:
   - fair queue order, the double-booking refusal, operator leave, the rain gate and rain sums;
   - bigha conversion, Hindi and Hinglish intake, keypad menus, village vowel slips, voice-note replies;
   - group bookings and group rates, the bill following the job record, tool deposits and late days;

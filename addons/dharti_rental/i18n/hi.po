@@ -1550,3 +1550,267 @@ msgstr "घिसा पर चालू"
 #: model_terms:ir.ui.view,arch_db:dharti_rental.view_loan_form
 msgid "day(s) late."
 msgstr "दिन देर।"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__dharti_revenue
+msgid "Brought in (₹)"
+msgstr "लाया (₹)"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.res_config_settings_view_form_dharti
+msgid "Demo data"
+msgstr "डेमो डेटा"
+
+#. module: dharti_rental
+#: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_message__state__demo
+msgid "Demo farmer: not sent"
+msgstr "डेमो किसान: भेजा नहीं"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_account_bank_statement_line__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_account_move__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_booking__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_demo_mixin__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_diesel__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_farmer_group__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_message__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_spare_part__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_subsidy_claim__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_tool_loan__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_maintenance_request__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_res_partner__dharti_demo
+#: model:ir.model.fields,field_description:dharti_rental.field_res_users__dharti_demo
+msgid "Demo record"
+msgstr "डेमो रिकॉर्ड"
+
+#. module: dharti_rental
+#: model:ir.model,name:dharti_rental.model_dharti_demo
+#: model_terms:ir.ui.view,arch_db:dharti_rental.res_config_settings_view_form_dharti
+msgid "Demo season"
+msgstr "डेमो सीज़न"
+
+#. module: dharti_rental
+#: model:ir.model,name:dharti_rental.model_dharti_diesel
+msgid "Diesel fill"
+msgstr "डीज़ल भराई"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_job_entry__diesel_litres
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__dharti_diesel_litres
+msgid "Diesel filled (L)"
+msgstr "डीज़ल भरा (लीटर)"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_maintenance_equipment__dharti_revenue
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_equipment_form_dharti
+msgid "Earned"
+msgstr "कमाई"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_maintenance_equipment__dharti_profit
+msgid "Earned minus running cost"
+msgstr "कमाई में से चलाने का ख़र्च घटाकर"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_form
+msgid "Farmer agreed by phone"
+msgstr "किसान ने फ़ोन पर माना"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_job_entry__farmer_agreed
+msgid "Farmer agreed on the phone"
+msgstr "किसान ने फ़ोन पर माना"
+
+#. module: dharti_rental
+#: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_job_entry__mode__finish
+msgid "Finish"
+msgstr "पूरा"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_form
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_my_jobs_list
+msgid "Finish job"
+msgstr "काम पूरा"
+
+#. module: dharti_rental
+#. odoo-python
+#: code:addons/dharti_rental/models/booking.py:0
+msgid "Finish the job"
+msgstr "काम पूरा करें"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_job_entry__hour_meter
+msgid "Hour meter reading"
+msgstr "घंटा मीटर रीडिंग"
+
+#. module: dharti_rental
+#: model:ir.model.fields.selection,name:dharti_rental.selection__maintenance_equipment__dharti_status__working
+msgid "In a field"
+msgstr "खेत में"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__dharti_job_hours
+msgid "Job hours"
+msgstr "काम के घंटे"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_account_bank_statement_line__dharti_booking_ids
+#: model:ir.model.fields,field_description:dharti_rental.field_account_move__dharti_booking_ids
+#: model:ir.model.fields,field_description:dharti_rental.field_maintenance_equipment__dharti_job_ids
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_equipment_form_dharti
+msgid "Jobs"
+msgstr "काम"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__dharti_job_count
+#: model:ir.model.fields,field_description:dharti_rental.field_maintenance_equipment__dharti_job_count
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
+msgid "Jobs done"
+msgstr "हुए काम"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_job_entry__last_reading
+msgid "Last engine hours on record"
+msgstr "रिकॉर्ड में आख़िरी इंजन घंटे"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.res_config_settings_view_form_dharti
+msgid "Load demo season"
+msgstr "डेमो सीज़न भरें"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_list
+msgid "Machine now"
+msgstr "अभी मशीन"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__is_dharti_operator
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
+msgid "Machine operator"
+msgstr "मशीन ड्राइवर"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__dharti_machine_now_ids
+msgid "Machines with them now"
+msgstr "अभी इनके पास मशीनें"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_breakdown_wizard__mechanic_id
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__is_dharti_mechanic
+msgid "Mechanic"
+msgstr "मिस्त्री"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_equipment_form_dharti
+msgid "Money so far"
+msgstr "अब तक का पैसा"
+
+#. module: dharti_rental
+#: model:ir.actions.act_window,name:dharti_rental.action_my_jobs
+#: model:ir.ui.menu,name:dharti_rental.menu_jobs_root
+msgid "My jobs"
+msgstr "मेरे काम"
+
+#. module: dharti_rental
+#: model_terms:ir.actions.act_window,help:dharti_rental.action_my_jobs
+msgid "No jobs for you right now."
+msgstr "अभी आपके लिए कोई काम नहीं।"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_maintenance_equipment__dharti_current_operator_id
+msgid "Operator now"
+msgstr "अभी ड्राइवर"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_maintenance_request__dharti_part_move_ids
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_request_form_dharti
+msgid "Parts used"
+msgstr "लगे पुर्ज़े"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__dharti_pay_due
+msgid "Pay not given yet (₹)"
+msgstr "बाकी मज़दूरी (₹)"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_hr_employee__dharti_hourly_rate
+msgid "Pay per job hour"
+msgstr "प्रति घंटा मज़दूरी"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_job_entry__field_photo
+msgid "Photo of the finished field"
+msgstr "पूरे खेत की फ़ोटो"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_job_entry__meter_photo
+msgid "Photo of the hour meter"
+msgstr "घंटा मीटर की फ़ोटो"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_job_entry__diesel_price
+msgid "Price per litre (₹)"
+msgstr "प्रति लीटर दाम (₹)"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.res_config_settings_view_form_dharti
+msgid "Remove demo data"
+msgstr "डेमो डेटा हटाएँ"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_equipment_form_dharti
+msgid "Right now"
+msgstr "अभी"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_job_entry_form
+msgid "Save"
+msgstr "सेव करें"
+
+#. module: dharti_rental
+#: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_job_entry__mode__start
+msgid "Start"
+msgstr "शुरू"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_form
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_my_jobs_list
+msgid "Start job"
+msgstr "काम शुरू"
+
+#. module: dharti_rental
+#: model:ir.model,name:dharti_rental.model_dharti_job_entry
+msgid "Start or finish a field job"
+msgstr "खेत का काम शुरू या पूरा करें"
+
+#. module: dharti_rental
+#. odoo-python
+#: code:addons/dharti_rental/models/booking.py:0
+msgid "Start the job"
+msgstr "काम शुरू करें"
+
+#. module: dharti_rental
+#: model:ir.model.fields.selection,name:dharti_rental.selection__dharti_booking__farmer_confirm_method__office
+msgid "Told the office by phone"
+msgstr "फ़ोन पर दफ़्तर को बताया"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_booking_kanban
+msgid "Waiting for sowing rain"
+msgstr "बुवाई की बारिश का इंतज़ार"
+
+#. module: dharti_rental
+#: model:ir.model.fields,field_description:dharti_rental.field_dharti_job_entry__idle_reason
+msgid "Why stuck"
+msgstr "क्यों रुका"
+
+#. module: dharti_rental
+#: model:ir.model.fields.selection,name:dharti_rental.selection__maintenance_equipment__dharti_status__lent
+msgid "With a farmer"
+msgstr "किसान के पास"
+
+#. module: dharti_rental
+#: model_terms:ir.ui.view,arch_db:dharti_rental.view_operator_form
+msgid "Work so far"
+msgstr "अब तक का काम"

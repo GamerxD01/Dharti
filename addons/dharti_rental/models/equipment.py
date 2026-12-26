@@ -11,8 +11,22 @@ class MaintenanceEquipment(models.Model):
     dharti_is_tool = fields.Boolean(related='dharti_kind_id.is_tool', store=True)
     dharti_registration = fields.Char('Registration no.')
     dharti_base_village_id = fields.Many2one('dharti.village', 'Parked at')
-    dharti_status = fields.Selection([('ready', 'Ready'), ('down', 'Broken down'), ('service', 'In service')],
-                                     default='ready', required=True, tracking=True)
+    dharti_status = fields.Selection([('ready', 'Ready'), ('working', 'In a field'), ('lent', 'With a farmer'),
+                                      ('down', 'Broken down'), ('service', 'In service')],
+                                     default='ready', required=True, tracking=True, index=True,
+                                     help="Set by what happens: a job starting or ending, a tool going out or coming back, "
+                                          "a breakdown or a service.")
+    dharti_current_operator_id = fields.Many2one('hr.employee', 'Operator now', readonly=True, index=True)
+    dharti_current_booking_id = fields.Many2one('dharti.booking', 'Job now', readonly=True)
+    dharti_job_ids = fields.Many2many('dharti.booking', compute='_compute_dharti_money', string='Jobs')
+    dharti_job_count = fields.Integer('Jobs done', compute='_compute_dharti_money')
+    dharti_revenue = fields.Monetary('Earned', compute='_compute_dharti_money', currency_field='dharti_currency_id')
+    dharti_diesel_cost = fields.Monetary('Diesel', compute='_compute_dharti_money', currency_field='dharti_currency_id')
+    dharti_parts_cost = fields.Monetary('Spare parts', compute='_compute_dharti_money', currency_field='dharti_currency_id')
+    dharti_operator_cost = fields.Monetary('Operator pay', compute='_compute_dharti_money', currency_field='dharti_currency_id')
+    dharti_profit = fields.Monetary('Earned minus running cost', compute='_compute_dharti_money',
+                                    currency_field='dharti_currency_id')
+    dharti_repair_count = fields.Integer('Repairs', compute='_compute_dharti_money')
     # Engine hours come only from operator hour-meter readings and service entries.
     dharti_engine_hours = fields.Float('Engine hours', digits=(10, 1), tracking=True)
     dharti_service_interval = fields.Float('Service every (engine h)', digits=(8, 1))
@@ -50,6 +64,52 @@ class MaintenanceEquipment(models.Model):
                 e.dharti_hours_to_service = 0
                 e.dharti_service_due = False
 
+    def _compute_dharti_money(self):
+        """Everything this machine earned and cost, from the records themselves (jobs, diesel, parts fitted)."""
+        Booking = self.env['dharti.booking']
+        Move = self.env['dharti.spare.move']
+        for e in self:
+            jobs = Booking.search([('equipment_ids', 'in', e.id), ('state', 'in', ('done', 'billed'))]) if e.id else Booking
+            share = lambda b: 1.0 / (len(b.equipment_ids) or 1)
+            e.dharti_job_ids = jobs
+            e.dharti_job_count = len(jobs)
+            e.dharti_revenue = sum(b.amount * share(b) for b in jobs)
+            e.dharti_operator_cost = sum(b.operator_pay * share(b) for b in jobs)
+            e.dharti_diesel_cost = sum(e.dharti_diesel_ids.mapped('amount'))
+            moves = Move.search([('request_id.equipment_id', '=', e.id), ('qty', '<', 0)]) if e.id else Move
+            e.dharti_parts_cost = sum(-m.qty * m.part_id.unit_cost for m in moves)
+            e.dharti_repair_count = self.env['maintenance.request'].search_count([('equipment_id', '=', e.id)]) if e.id else 0
+            e.dharti_profit = e.dharti_revenue - e.dharti_operator_cost - e.dharti_diesel_cost - e.dharti_parts_cost
+
+    def action_dharti_open_jobs(self):
+        self.ensure_one()
+        return {'type': 'ir.actions.act_window', 'name': _("Jobs of %s", self.name), 'res_model': 'dharti.booking',
+                'view_mode': 'list,form', 'domain': [('equipment_ids', 'in', self.id)],
+                'context': {'search_default_g_state': 1}}
+
+    def action_dharti_open_diesel(self):
+        self.ensure_one()
+        return {'type': 'ir.actions.act_window', 'name': _("Diesel for %s", self.name), 'res_model': 'dharti.diesel',
+                'view_mode': 'list,form', 'domain': [('equipment_id', '=', self.id)],
+                'context': {'default_equipment_id': self.id}}
+
+    def action_dharti_open_repairs(self):
+        self.ensure_one()
+        return {'type': 'ir.actions.act_window', 'name': _("Repairs of %s", self.name), 'res_model': 'maintenance.request',
+                'view_mode': 'list,form', 'domain': [('equipment_id', '=', self.id)],
+                'context': {'default_equipment_id': self.id}}
+
+    def _dharti_job_started(self, booking):
+        self.sudo().write({'dharti_status': 'working', 'dharti_current_operator_id': booking.operator_id.id,
+                           'dharti_current_booking_id': booking.id})
+
+    def _dharti_job_ended(self):
+        for e in self.sudo():
+            vals = {'dharti_current_operator_id': False, 'dharti_current_booking_id': False}
+            if e.dharti_status == 'working':
+                vals['dharti_status'] = 'ready'
+            e.write(vals)
+
     def _compute_current_loan(self):
         for e in self:
             e.dharti_current_loan_id = e.dharti_loan_ids.filtered(lambda l: l.state == 'out')[:1]
@@ -83,6 +143,8 @@ class MaintenanceEquipment(models.Model):
         self.ensure_one()
         if self.dharti_status == 'down':
             raise UserError(_("%s is already marked as broken down.", self.name))
+        if self.dharti_status == 'lent':
+            raise UserError(_("%s is with a farmer. Note the damage when it comes back.", self.name))
         return {
             'type': 'ir.actions.act_window', 'name': _("Report breakdown"),
             'res_model': 'dharti.breakdown.wizard', 'view_mode': 'form',
@@ -91,7 +153,7 @@ class MaintenanceEquipment(models.Model):
 
     def action_dharti_back_in_service(self):
         for e in self:
-            e.dharti_status = 'ready'
+            e.dharti_status = 'working' if e.dharti_current_booking_id.state == 'in_progress' else 'ready'
             # close the open repair for it, so the repairs list matches what the owner sees
             open_reqs = self.env['maintenance.request'].search([('equipment_id', '=', e.id), ('stage_id.done', '=', False),
                                                                 ('maintenance_type', '=', 'corrective')])
@@ -115,6 +177,13 @@ class MaintenanceRequest(models.Model):
     _inherit = 'maintenance.request'
 
     dharti_service_hours = fields.Float('Engine hours at service', digits=(10, 1))
+    dharti_part_move_ids = fields.One2many('dharti.spare.move', 'request_id', 'Parts used')
+    dharti_parts_cost = fields.Float('Parts cost (₹)', compute='_compute_dharti_parts_cost', store=True, digits=(10, 2))
+
+    @api.depends('dharti_part_move_ids.qty', 'dharti_part_move_ids.part_id.unit_cost')
+    def _compute_dharti_parts_cost(self):
+        for r in self:
+            r.dharti_parts_cost = sum(-m.qty * m.part_id.unit_cost for m in r.dharti_part_move_ids if m.qty < 0)
 
     def write(self, vals):
         res = super().write(vals)
@@ -125,7 +194,7 @@ class MaintenanceRequest(models.Model):
                     hours = r.dharti_service_hours or eq.dharti_engine_hours
                     eq.write({'dharti_last_service_hours': hours})
                 if eq.dharti_status in ('down', 'service'):
-                    eq.dharti_status = 'ready'
+                    eq.dharti_status = 'working' if eq.dharti_current_booking_id.state == 'in_progress' else 'ready'
         return res
 
 

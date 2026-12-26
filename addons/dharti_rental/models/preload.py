@@ -76,6 +76,11 @@ class DhartiPreload(models.AbstractModel):
         env.cr.execute("""UPDATE res_partner SET dharti_name_missing = TRUE
                           WHERE is_farmer AND NOT COALESCE(dharti_name_missing, FALSE) AND name ~ '^Farmer [0-9]{4}$'""")
 
+        # farmers saved with a Devanagari name before names were kept in both scripts
+        for p in env['res.partner'].search([('is_farmer', '=', True), ('dharti_name_hi', '=', False)]):
+            if p.name and any('\u0900' <= c <= '\u097f' for c in p.name):
+                p.with_context(dharti_keep_flag=True).write({'name': p.name})
+
         # Hindi for the language switch: turned on here so the first switch is instant.
         Lang = env['res.lang'].with_context(active_test=False)
         hindi = Lang.search([('code', '=', 'hi_IN')], limit=1)

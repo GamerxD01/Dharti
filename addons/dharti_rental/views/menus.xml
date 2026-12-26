@@ -26,7 +26,7 @@
         <field name="res_model">account.move</field>
         <field name="view_mode">list,form,pivot</field>
         <field name="domain">[('move_type', '=', 'out_invoice'), ('partner_id.is_farmer', '=', True)]</field>
-        <field name="context">{'default_move_type': 'out_invoice', 'search_default_open': 1}</field>
+        <field name="context">{'default_move_type': 'out_invoice', 'group_by': ['payment_state']}</field>
     </record>
     <record id="action_maint_requests" model="ir.actions.act_window">
         <field name="name">Repairs and services</field>
@@ -56,19 +56,22 @@
     </record>
 
     <!-- Kept short on purpose: five top menus, a few plain items each. Full records stay reachable from the pages. -->
+    <!-- Operators get their own small app: their jobs, with Start job and Finish job. -->
+    <menuitem id="menu_jobs_root" name="My jobs" sequence="6" web_icon="dharti_rental,static/description/icon.png"
+              action="action_my_jobs" groups="group_dharti_operator"/>
+
     <menuitem id="menu_root" name="Dharti" sequence="5" web_icon="dharti_rental,static/description/icon.png"
               action="action_owner_home" groups="group_dharti_staff"/>
     <menuitem id="menu_home" name="Home" parent="menu_root" action="action_owner_home" sequence="1"/>
     <menuitem id="menu_bookings" name="Bookings" parent="menu_root" sequence="3">
-        <menuitem id="menu_queue" name="Waiting list" action="action_booking_queue" sequence="1"/>
+        <menuitem id="menu_all_bookings" name="All bookings" action="action_booking_all" sequence="1"/>
         <menuitem id="menu_board" name="Day plan" action="action_dispatch_board" sequence="2"/>
-        <menuitem id="menu_all_bookings" name="All bookings" action="action_booking_all" sequence="3"/>
-        <menuitem id="menu_group_booking" name="Book for a group" action="action_group_booking" sequence="4"/>
-        <menuitem id="menu_inbox" name="Messages" action="action_inbox" sequence="5"/>
+        <menuitem id="menu_group_booking" name="Book for a group" action="action_group_booking" sequence="3"/>
     </menuitem>
     <menuitem id="menu_people" name="Farmers" parent="menu_root" sequence="4">
         <menuitem id="menu_farmers" name="Farmers" action="action_farmer" sequence="1"/>
         <menuitem id="menu_groups" name="Farmer groups" action="action_farmer_group" sequence="2"/>
+        <menuitem id="menu_inbox" name="Messages" action="action_inbox" sequence="3"/>
     </menuitem>
     <menuitem id="menu_fleet" name="Machines" parent="menu_root" sequence="5">
         <menuitem id="menu_machines_simple" name="All machines" action="action_machines_simple" sequence="1"/>

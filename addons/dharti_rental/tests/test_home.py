@@ -131,7 +131,8 @@ class TestGuidedCall(TransactionCase):
         self.assertEqual(sess._turn('when', audio)[1], 'finish')
         sess._turn('finish', b'')
         p = self.env['res.partner'].search([('phone', 'like', '9822200001')])
-        self.assertEqual(p.name, 'रमेश पटेल')
+        self.assertEqual(p.name, 'Ramesh Patel')        # English screens
+        self.assertEqual(p.dharti_name_hi, 'रमेश पटेल')  # Hindi screens and Hindi messages
         b = self.env['dharti.booking'].search([('farmer_id', '=', p.id)])
         self.assertEqual(b.service_id, self.env.ref('dharti_rental.svc_seed_drill'))
         self.assertEqual(b.village_id, self.village)
@@ -188,3 +189,26 @@ class TestPickOperator(TransactionCase):
             b.operator_pref_id = pick
             b.with_context(dharti_skip_queue_check=True).action_schedule()
             self.assertEqual(b.operator_id, pick)
+
+
+@tagged('post_install', '-at_install', 'dharti')
+class TestDemoSafety(TransactionCase):
+    """Demo farmers have made-up numbers: nothing may ever leave for them."""
+
+    def test_demo_farmer_never_contacted(self):
+        Msg = self.env['dharti.message']
+        p = self.env['res.partner'].create({'name': 'Demo Kisan', 'phone': '+91 90000 99999', 'is_farmer': True,
+                                            'dharti_demo': True})
+        with patch('requests.post') as post, patch('requests.get') as get:
+            m1 = Msg._send_template(p, 'name_saved')
+            m2 = Msg._send(p, 'नमस्ते')
+            self.assertFalse(Msg._confirm_call(p, 'नमस्ते', 'नमस्ते') if hasattr(Msg, '_confirm_call') else False)
+            post.assert_not_called()
+            get.assert_not_called()
+        self.assertEqual((m1 | m2).mapped('state'), ['demo', 'demo'])
+
+    def test_home_has_charts(self):
+        c = self.env['dharti.board'].owner_home()['charts']
+        self.assertEqual(len(c['weeks']), 10)
+        self.assertIn('machines', c)
+        self.assertIn('operators', c)

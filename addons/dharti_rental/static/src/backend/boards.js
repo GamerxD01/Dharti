@@ -263,8 +263,8 @@ class DispatchBoard extends Component {
       </div>
       <div class="dh-trow" t-foreach="shown" t-as="r" t-key="r.id">
         <div class="dh-mname"><div class="dh-strong" t-esc="r.name"/>
-          <small t-att-class="r.status !== 'ready' ? 'bad' : ''" t-esc="r.status === 'ready' ? r.kind : (r.status === 'down' ? t.down : t.service)"/></div>
-        <div t-att-class="'dh-track' + (r.status !== 'ready' ? ' off' : '')">
+          <small t-att-class="(r.status === 'down' or r.status === 'service') ? 'bad' : ''" t-esc="r.status === 'down' ? t.down : (r.status === 'service' ? t.service : r.kind)"/></div>
+        <div t-att-class="'dh-track' + ((r.status === 'down' or r.status === 'service') ? ' off' : '')">
           <t t-foreach="state.data.hours" t-as="h" t-key="h">
             <i class="dh-grid" t-att-style="'left:' + ((h - state.data.hours[0]) / (state.data.hours.length - 1) * 100) + '%'"/>
           </t>

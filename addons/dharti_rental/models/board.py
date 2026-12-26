@@ -173,11 +173,11 @@ class DhartiBoard(models.AbstractModel):
             'owed_farmers': len(unpaid.partner_id),
             'queue_count': len(queue),
             'jobs_today': len(jobs),
-            'messages': [{'id': m.id, 'who': m.partner_id.name or '', 'phone': phone_key(m.phone),
+            'messages': [{'id': m.id, 'who': (m.partner_id._dharti_display(hi) if m.partner_id else ''), 'phone': phone_key(m.phone),
                           'note': m.error or '', 'said': (m.transcript or m.body or '')[:140],
                           'channel': m.channel, 'kind': m.kind} for m in msgs],
             'messages_count': Msg.search_count([('state', '=', 'needs_staff')]),
-            'next': nxt and {'id': nxt.id, 'ref': nxt.name, 'farmer': nxt.farmer_id.name,
+            'next': nxt and {'id': nxt.id, 'ref': nxt.name, 'farmer': nxt.farmer_id._dharti_display(hi),
                              'phone': phone_key(nxt.farmer_id.phone), 'service': svc(nxt), 'village': village(nxt),
                              'acres': nxt.field_id.area_acres, 'waiting_days': (today - nxt.request_at.date()).days,
                              'needed': nxt.needed_from and nxt.needed_from.isoformat(),
@@ -188,7 +188,7 @@ class DhartiBoard(models.AbstractModel):
             'down': [{'id': m.id, 'name': self._eq_label(m)[0]} for m in machines.filtered(lambda m: m.dharti_status == 'down')],
             'service_due': [{'id': m.id, 'name': self._eq_label(m)[0], 'over': round(-m.dharti_hours_to_service, 1)}
                             for m in machines.filtered(lambda m: m.dharti_service_due and m.dharti_status != 'down')],
-            'late_tools': [{'id': l.id, 'tool': self._eq_label(l.equipment_id)[0], 'farmer': l.farmer_id.name,
+            'late_tools': [{'id': l.id, 'tool': self._eq_label(l.equipment_id)[0], 'farmer': l.farmer_id._dharti_display(hi),
                             'phone': phone_key(l.farmer_phone), 'days': (today - l.due_date).days} for l in late],
             'late_count': self.env['dharti.tool.loan'].search_count([('is_late', '=', True)]),
             'no_name': [{'id': p.id, 'phone': phone_key(p.phone), 'village': (((p.dharti_village_id.name_hi or p.dharti_village_id.name) if hi else p.dharti_village_id.name) or '')}
@@ -199,10 +199,38 @@ class DhartiBoard(models.AbstractModel):
                             limit=5, order='create_date desc')],
             'emis': emis,
             'jobs': [{'id': b.id, 'time': to_ist(b.start_dt).strftime('%H:%M'), 'service': svc(b),
-                      'farmer': b.farmer_id.name, 'village': village(b), 'state': b.state,
+                      'farmer': b.farmer_id._dharti_display(hi), 'village': village(b), 'state': b.state,
                       'machines': ', '.join(self._eq_label(b.equipment_ids)), 'operator': b.operator_id.name or ''}
                      for b in jobs],
+            'charts': self._home_charts(today, hi),
         }
+
+    def _home_charts(self, today, hi):
+        """Three pictures the owner asked for: money per week, what each machine leaves after its costs, and who
+        brings the work in. All read from posted bills, jobs, diesel and parts, never from a separate table."""
+        Move = self.env['account.move']
+        monday = today - timedelta(days=today.weekday())
+        first = monday - timedelta(weeks=9)
+        bills = Move.search([('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('partner_id.is_farmer', '=', True),
+                             ('invoice_date', '>=', first), ('invoice_date', '<=', today)])
+        weeks = []
+        for i in range(10):
+            start = first + timedelta(weeks=i)
+            wk = bills.filtered(lambda m: start <= m.invoice_date < start + timedelta(days=7))
+            billed = sum(wk.mapped('amount_total'))
+            weeks.append({'start': start.isoformat(), 'billed': round(billed), 'got': round(billed - sum(wk.mapped('amount_residual')))})
+        machines = self.env['maintenance.equipment'].search([('is_dharti_machine', '=', True), ('dharti_is_tool', '=', False)])
+        per_machine = sorted(({'id': m.id, 'name': self._eq_label(m)[0], 'earned': round(m.dharti_revenue),
+                               'cost': round(m.dharti_operator_cost + m.dharti_diesel_cost + m.dharti_parts_cost),
+                               'profit': round(m.dharti_profit)} for m in machines if m.dharti_job_count),
+                             key=lambda r: -r['profit'])
+        ops = self.env['hr.employee'].search([('is_dharti_operator', '=', True)])
+        per_op = sorted(({'id': o.id, 'name': o.name, 'revenue': round(o.dharti_revenue), 'jobs': o.dharti_job_count,
+                          'hours': round(o.dharti_job_hours, 1)} for o in ops if o.dharti_job_count),
+                        key=lambda r: -r['revenue'])
+        return {'weeks': weeks, 'machines': per_machine[:10], 'operators': per_op[:10],
+                'total_billed': round(sum(w['billed'] for w in weeks)), 'total_got': round(sum(w['got'] for w in weeks)),
+                'total_profit': round(sum(r['profit'] for r in per_machine))}
 
     @api.model
     def machines_simple(self):
@@ -219,11 +247,12 @@ class DhartiBoard(models.AbstractModel):
                    'status': e.dharti_status, 'service_due': e.dharti_service_due,
                    'to_service': round(e.dharti_hours_to_service, 1) if e.dharti_service_interval else None,
                    'hours': round(e.dharti_engine_hours, 1), 'with': '', 'phone': '', 'where': '', 'until': '',
+                   'operator': e.dharti_current_operator_id.name or '',
                    'late_days': 0}
             if e.dharti_is_tool:
                 loan = e.dharti_current_loan_id
                 if loan:
-                    row.update({'with': loan.farmer_id.name, 'phone': phone_key(loan.farmer_phone),
+                    row.update({'with': loan.farmer_id._dharti_display(hi), 'phone': phone_key(loan.farmer_phone),
                                 'until': loan.due_date and loan.due_date.isoformat(),
                                 'late_days': max((today - loan.due_date).days, 0) if loan.due_date else 0})
             else:
@@ -232,7 +261,8 @@ class DhartiBoard(models.AbstractModel):
                 if a:
                     b = a.booking_id
                     v = b.village_id
-                    row.update({'with': b.farmer_id.name, 'phone': phone_key(b.farmer_id.phone),
+                    row['operator'] = row['operator'] or b.operator_id.name or ''
+                    row.update({'with': b.farmer_id._dharti_display(hi), 'phone': phone_key(b.farmer_id.phone),
                                 'where': ((v.name_hi or v.name) if hi else v.name) if v else '',
                                 'until': to_ist(a.end_dt).strftime('%H:%M')})
             out.append(row)
@@ -350,6 +380,7 @@ class DhartiBoard(models.AbstractModel):
 
     @api.model
     def machine_day(self, day=None):
+        hi = (self.env.user.lang or '').startswith('hi')
         d = fields.Date.to_date(day) if day else datetime.now(IST).date()
         s = to_utc_naive(datetime.combine(d, DAY_START))
         e = to_utc_naive(datetime.combine(d, DAY_END))
@@ -364,7 +395,8 @@ class DhartiBoard(models.AbstractModel):
             a0, a1 = max(a.start_dt, s), min(a.end_dt, e)
             travel_end = min(a.start_dt + timedelta(minutes=a.travel_minutes), e)
             by_m[a.equipment_id.id].append({
-                'booking_id': b.id, 'ref': b.name, 'farmer': b.farmer_id.name, 'village': b.village_id.name,
+                'booking_id': b.id, 'ref': b.name, 'farmer': b.farmer_id._dharti_display(hi),
+                'village': (b.village_id.name_hi or b.village_id.name) if hi else b.village_id.name,
                 'service': b.service_id.name, 'state': b.state, 'operator': b.operator_id.name or '',
                 'left': round((a0 - s).total_seconds() / span * 100, 3),
                 'width': round((a1 - a0).total_seconds() / span * 100, 3),
@@ -380,7 +412,8 @@ class DhartiBoard(models.AbstractModel):
             'hours': list(range(DAY_START.hour, DAY_END.hour + 1)),
             'rows': [{'id': m.id, 'name': label, 'kind': m.dharti_kind_id.name, 'status': m.dharti_status,
                       'blocks': by_m.get(m.id, [])} for m, label in zip(machines, self._eq_label(machines))],
-            'queue': [{'id': b.id, 'ref': b.name, 'farmer': b.farmer_id.name, 'village': b.village_id.name,
+            'queue': [{'id': b.id, 'ref': b.name, 'farmer': b.farmer_id._dharti_display(hi),
+                       'village': (b.village_id.name_hi or b.village_id.name) if hi else b.village_id.name,
                        'service': b.service_id.name, 'pos': b.queue_position, 'rain': b.waiting_for_rain,
                        'tool': b.service_unit == 'day'}
                       for b in self.env['dharti.booking'].search([('state', '=', 'request')], limit=40)],

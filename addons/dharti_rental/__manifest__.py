@@ -36,6 +36,7 @@ and WhatsApp / SMS intake in Hindi.
         'wizard/fleet_setup_views.xml',
         'wizard/group_booking_views.xml',
         'views/operator_views.xml',
+        'wizard/job_entry_views.xml',
         'views/menus.xml',
     ],
     'assets': {

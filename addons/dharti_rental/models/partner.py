@@ -53,10 +53,35 @@ class ResPartner(models.Model):
                                          help="Made from a message that had no name in it. Cleared when the farmer "
                                               "sends their name or someone types it in.")
 
+    dharti_name_hi = fields.Char('Name in Hindi', help="As the farmer said it. English screens show the name in Latin letters.")
+
+    @staticmethod
+    def _dharti_split_name(vals):
+        """A name spoken or typed in Devanagari is kept in Hindi and shown in Latin letters on English screens."""
+        from .translit import to_latin, DEV
+        name = vals.get('name')
+        if name and DEV.search(name):
+            vals = dict(vals, name=to_latin(name))
+            vals.setdefault('dharti_name_hi', name)
+        return vals
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        return super().create([self._dharti_split_name(v) for v in vals_list])
+
     def write(self, vals):
         if 'name' in vals and 'dharti_name_missing' not in vals and not self.env.context.get('dharti_keep_flag'):
             vals = dict(vals, dharti_name_missing=False)  # a person typed or the farmer sent a real name
+        if 'name' in vals:
+            from .translit import DEV
+            if vals['name'] and not DEV.search(vals['name']) and 'dharti_name_hi' not in vals:
+                vals = dict(vals, dharti_name_hi=False)  # a new Latin name replaces the old Hindi spelling
+            vals = self._dharti_split_name(vals)
         return super().write(vals)
+
+    def _dharti_display(self, hi):
+        self.ensure_one()
+        return (self.dharti_name_hi or self.name) if hi else self.name
 
     @api.depends('phone')
     def _compute_phone_key(self):

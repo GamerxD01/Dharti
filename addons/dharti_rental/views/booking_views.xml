@@ -30,16 +30,23 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_schedule" type="object" string="Find slot and confirm" class="btn-primary"
+                    <button name="action_schedule" type="object" string="Find slot and confirm" class="btn-primary" groups="dharti_rental.group_dharti_staff"
                             invisible="state != 'request' or service_unit == 'day'"/>
-                    <button name="action_hand_over_tool" type="object" string="Hand over the tool" class="btn-primary"
+                    <button name="action_hand_over_tool" type="object" string="Hand over the tool" class="btn-primary" groups="dharti_rental.group_dharti_staff"
                             invisible="state != 'request' or service_unit != 'day'"/>
                     <button name="action_open_queue_override" type="object" string="Move up (with reason)"
                             invisible="state != 'request'" groups="dharti_rental.group_dharti_manager"/>
-                    <button name="action_unschedule" type="object" string="Back to queue" invisible="state != 'scheduled'"/>
-                    <button name="action_create_invoice" type="object" string="Create bill" class="btn-primary"
+                    <button name="action_job_start_entry" type="object" string="Start job" class="btn-primary"
+                            invisible="state != 'scheduled'"/>
+                    <button name="action_job_finish_entry" type="object" string="Finish job" class="btn-primary"
+                            invisible="state != 'in_progress' or job_ended_at"/>
+                    <button name="action_office_confirm" type="object" string="Farmer agreed by phone"
+                            invisible="state != 'in_progress' or not job_ended_at" groups="dharti_rental.group_dharti_staff"/>
+                    <button name="action_unschedule" type="object" string="Back to queue" invisible="state != 'scheduled'"
+                            groups="dharti_rental.group_dharti_staff"/>
+                    <button name="action_create_invoice" type="object" string="Create bill" class="btn-primary" groups="dharti_rental.group_dharti_staff"
                             invisible="state != 'done'"/>
-                    <button name="action_cancel" type="object" string="Cancel" invisible="state not in ('request', 'scheduled')"/>
+                    <button name="action_cancel" type="object" string="Cancel" groups="dharti_rental.group_dharti_staff" invisible="state not in ('request', 'scheduled')"/>
                     <field name="state" widget="statusbar" statusbar_visible="request,scheduled,in_progress,done,billed"/>
                 </header>
                 <sheet>
@@ -197,6 +204,70 @@
         </field>
     </record>
 
+    <record id="view_my_jobs_list" model="ir.ui.view">
+        <field name="name">dharti.booking.list.my.jobs</field>
+        <field name="model">dharti.booking</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" default_order="start_dt">
+                <field name="start_dt" string="When"/>
+                <field name="farmer_id"/>
+                <field name="farmer_phone" widget="phone"/>
+                <field name="village_id"/>
+                <field name="service_id"/>
+                <field name="field_acres" string="Acres"/>
+                <field name="equipment_ids" widget="many2many_tags"/>
+                <field name="job_ended_at" column_invisible="1"/>
+                <field name="state" widget="badge" decoration-primary="state == 'scheduled'" decoration-warning="state == 'in_progress'"
+                       decoration-success="state == 'done'"/>
+                <button name="action_job_start_entry" type="object" string="Start job" class="btn-primary" invisible="state != 'scheduled'"/>
+                <button name="action_job_finish_entry" type="object" string="Finish job" class="btn-primary"
+                        invisible="state != 'in_progress' or job_ended_at"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_booking_kanban" model="ir.ui.view">
+        <field name="name">dharti.booking.kanban</field>
+        <field name="model">dharti.booking</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" records_draggable="0" group_create="0" group_delete="0" group_edit="0"
+                    quick_create="0" class="o_dharti_kanban">
+                <field name="state"/>
+                <field name="waiting_for_rain"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between">
+                            <field name="farmer_id" class="fw-bold"/>
+                            <field name="name" class="text-muted small"/>
+                        </div>
+                        <div><field name="service_id"/> · <field name="field_acres"/> ac</div>
+                        <div class="text-muted small"><field name="village_id"/>
+                            <t t-if="record.start_dt.raw_value"> · <field name="start_dt" widget="date"/></t></div>
+                        <div class="d-flex justify-content-between mt-1">
+                            <span class="d-flex align-items-center gap-1 small">
+                                <field name="operator_id" widget="many2one_avatar_employee"/>
+                                <t t-if="record.operator_id.raw_value"><field name="operator_id"/></t>
+                            </span>
+                            <field name="amount" widget="monetary" class="fw-bold" invisible="not amount"/>
+                        </div>
+                        <div t-if="record.waiting_for_rain.raw_value and record.state.raw_value == 'request'" class="small text-warning">Waiting for sowing rain</div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+    <record id="view_booking_graph" model="ir.ui.view">
+        <field name="name">dharti.booking.graph</field>
+        <field name="model">dharti.booking</field>
+        <field name="arch" type="xml">
+            <graph type="bar" stacked="1" string="Earnings">
+                <field name="service_id"/>
+                <field name="amount" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
     <record id="action_booking_queue" model="ir.actions.act_window">
         <field name="name">Waiting list</field>
         <field name="res_model">dharti.booking</field>
@@ -214,7 +285,19 @@
     <record id="action_booking_all" model="ir.actions.act_window">
         <field name="name">All bookings</field>
         <field name="res_model">dharti.booking</field>
-        <field name="view_mode">list,form,pivot,calendar</field>
+        <field name="view_mode">kanban,list,calendar,pivot,graph,form</field>
+        <field name="context">{'search_default_g_state': 1}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No bookings yet.</p>
+            <p>Requests from calls, WhatsApp, SMS, missed calls and walk-ins land in "Requested", oldest first.</p></field>
+    </record>
+    <record id="action_my_jobs" model="ir.actions.act_window">
+        <field name="name">My jobs</field>
+        <field name="res_model">dharti.booking</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state', 'in', ('scheduled', 'in_progress', 'done'))]</field>
+        <field name="context">{}</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_my_jobs_list')})]"/>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No jobs for you right now.</p></field>
     </record>
 
     <record id="view_queue_override" model="ir.ui.view">

@@ -214,15 +214,31 @@ Try **Copy summary for WhatsApp**, **Download CSV** and **Print**.
 
 ## G. For the owner and for judges
 
+**26a. Demo season**
+Setup → Settings → Demo data → **Load demo season** (takes 3 to 5 minutes; the page reloads when done).
+→ Home shows money charts (billed vs collected per week, what each machine leaves after costs, work per operator).
+Machines → All machines shows tractors *In a field* with the operator's name, tools *With a farmer*, one tractor *Broken*.
+Bookings → All bookings shows columns Waiting / Scheduled / In the field / Work done / Billed / Cancelled.
+Open Messages: demo farmers' replies say **Demo farmer: not sent**. No real phone gets anything.
+**Remove demo data** deletes all of it and leaves your real farmers and bookings alone.
+
 **26b. Menus**
 Each top menu has only a few items:
-- Bookings: Waiting list, Day plan, All bookings, Book for a group, Messages
-- Farmers: Farmers, Farmer groups
+- Bookings: All bookings, Day plan, Book for a group
+- Farmers: Farmers, Farmer groups, Messages
 - Machines: All machines, Tools given out, Repairs, Diesel, Spare parts
 - Money: Bills and dues, Earnings report, Operator pay, Subsidy
 - Setup (owner only): Rates, Operators, Villages, Bigha size, Add machines, Settings
+- My jobs (operators only): their scheduled jobs with **Start job** and **Finish job**
 
-Open each one: none should show an error.
+Every list opens grouped (bookings by status, farmers by village, machines by kind, tools by state, bills by
+payment, diesel by machine, messages by channel, subsidy by stage). Open each one: none should show an error.
+
+**26c. Operator login**
+Settings → Users: make a user for one operator, give it the *Dharti operator* role and link it to the employee.
+Log in as them: only **My jobs** shows. Press **Start job** on a scheduled job → enter the hour meter → the
+machine shows *In a field* with that operator on the owner's Machines page. **Finish job** → hour meter, photo,
+area, diesel → the job moves to *Work done*, the machine back to *Ready*, and the diesel appears under Machines → Diesel.
 
 **27. Home and Machines**
 Dharti opens on Home. Check that every row's button works: Give a date, Call, Done, Make the bills, It is
@@ -248,7 +264,7 @@ switch works. The page refreshes every minute.
 ```
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo -d dharti -u dharti_rental --test-tags /dharti_rental --stop-after-init --no-http
 ```
-→ The last line should say `0 failed, 0 error(s) of 54 tests`.
+→ The last line should say `0 failed, 0 error(s) of 56 tests`.
 
 ---
 

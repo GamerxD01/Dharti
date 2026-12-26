@@ -22,6 +22,9 @@ const WORDS = {
         late_title: "Tools not returned", late: (d) => `${d} day${d === 1 ? "" : "s"} late`,
         emi_title: "Loan payments this week", emi_in: (d) => d === 0 ? "today" : `in ${d} day${d === 1 ? "" : "s"}`,
         today_jobs: "Today's jobs", no_jobs: "No jobs today.",
+        money_title: "Money, last 10 weeks", billed: "Billed", got: "Collected", profit_title: "What each machine leaves after costs",
+        profit_note: "Earned minus operator pay, diesel and parts", op_title: "Work brought in by each operator",
+        jobs_n: (n) => `${n} jobs`, hrs: "h", left: "left", all_reports: "Open earnings report",
         st: { scheduled: "Booked", in_progress: "Working", done: "Finished", billed: "Billed" },
         scheduled_ok: "Date given. The farmer has been told.", bills_ok: (n) => `${n} bill${n === 1 ? "" : "s"} made.`,
         saved: "Saved.",
@@ -31,7 +34,7 @@ const WORDS = {
         to_service: (h) => `service in ${h} h`, broke: "Broke down", none: "Nothing here.",
         noname_title: "Farmers without a name", noname_line: "Booked by phone or SMS without saying a name. Call and ask.",
         noname_ph: "Farmer's name", save: "Save",
-        records: "Full records / add a machine", till: (t) => `till ${t}`, kind: "Kind", all_kinds: "All kinds", find: "Find",
+        records: "Full records / add a machine", op_label: "Operator:", till: (t) => `till ${t}`, kind: "Kind", all_kinds: "All kinds", find: "Find",
         find_ph: "Machine name, farmer or village", more_msgs: (n) => `${n} more messages`,
         ch: { whatsapp: "WhatsApp", sms: "SMS", voice: "Phone call", missed_call: "Missed call" },
     },
@@ -51,6 +54,9 @@ const WORDS = {
         late_title: "औज़ार वापस नहीं आए", late: (d) => `${d} दिन देर`,
         emi_title: "इस हफ़्ते की किस्तें", emi_in: (d) => d === 0 ? "आज" : `${d} दिन में`,
         today_jobs: "आज के काम", no_jobs: "आज कोई काम नहीं।",
+        money_title: "पैसा, पिछले 10 हफ़्ते", billed: "बिल बने", got: "पैसा मिला", profit_title: "हर मशीन से ख़र्च के बाद कितना बचा",
+        profit_note: "कमाई में से ड्राइवर का पैसा, डीज़ल और पुर्ज़े घटाकर", op_title: "हर ड्राइवर ने कितना काम किया",
+        jobs_n: (n) => `${n} काम`, hrs: "घं", left: "बचा", all_reports: "पूरी कमाई रिपोर्ट",
         st: { scheduled: "बुक", in_progress: "चल रहा", done: "पूरा", billed: "बिल बना" },
         scheduled_ok: "तारीख दे दी। किसान को बता दिया।", bills_ok: (n) => `${n} बिल बने।`,
         saved: "हो गया।",
@@ -60,7 +66,7 @@ const WORDS = {
         to_service: (h) => `${h} घंटे में सर्विस`, broke: "खराब हुई", none: "यहाँ कुछ नहीं।",
         noname_title: "बिना नाम के किसान", noname_line: "फ़ोन या SMS से बुक किया, नाम नहीं बताया। फ़ोन करके पूछें।",
         noname_ph: "किसान का नाम", save: "सेव करें",
-        records: "पूरी जानकारी / नई मशीन", till: (t) => `${t} तक`, kind: "किस्म", all_kinds: "सभी किस्में", find: "खोजें",
+        records: "पूरी जानकारी / नई मशीन", op_label: "ड्राइवर:", till: (t) => `${t} तक`, kind: "किस्म", all_kinds: "सभी किस्में", find: "खोजें",
         find_ph: "मशीन का नाम, किसान या गाँव", more_msgs: (n) => `${n} और संदेश`,
         ch: { whatsapp: "WhatsApp", sms: "SMS", voice: "फ़ोन कॉल", missed_call: "मिस्ड कॉल" },
     },
@@ -123,6 +129,51 @@ class OwnerHome extends Component {
         <small t-if="d.owed_farmers" t-esc="w.from_n(d.owed_farmers)"/>
       </button>
     </div>
+
+    <t t-set="c" t-value="d.charts"/>
+    <section class="dh-charts" t-if="c and c.total_billed">
+      <div class="dh-card dh-chart dh-chart-wide">
+        <div class="dh-chart-head">
+          <h3 t-esc="w.money_title"/>
+          <div class="dh-legend">
+            <span><i class="k-billed"/><t t-esc="w.billed"/> <b class="dh-num" t-esc="inr(c.total_billed)"/></span>
+            <span><i class="k-got"/><t t-esc="w.got"/> <b class="dh-num" t-esc="inr(c.total_got)"/></span>
+          </div>
+        </div>
+        <div class="dh-weeks" role="img" t-att-aria-label="w.money_title">
+          <div class="dh-week" t-foreach="c.weeks" t-as="wk" t-key="wk.start"
+               t-att-title="day(wk.start) + ': ' + w.billed + ' ' + inr(wk.billed) + ', ' + w.got + ' ' + inr(wk.got)">
+            <div class="dh-week-bars">
+              <div class="b-billed" t-att-style="'height:' + pct(wk.billed, weekMax) + '%'"/>
+              <div class="b-got" t-att-style="'height:' + pct(wk.got, weekMax) + '%'"/>
+            </div>
+            <small t-esc="day(wk.start)"/>
+          </div>
+        </div>
+      </div>
+      <div class="dh-card dh-chart">
+        <div class="dh-chart-head"><h3 t-esc="w.profit_title"/></div>
+        <small class="dh-chart-note" t-esc="w.profit_note"/>
+        <ul class="dh-hbars">
+          <li t-foreach="c.machines" t-as="m" t-key="m.id" t-on-click="() => this.openRec('maintenance.equipment', m.id)">
+            <span class="dh-hb-name" t-esc="m.name"/>
+            <span class="dh-hb-track"><span t-att-class="'dh-hb-fill' + (m.profit &lt; 0 ? ' neg' : '')" t-att-style="'width:' + pct(Math.abs(m.profit), profitMax) + '%'"/></span>
+            <span class="dh-hb-val dh-num" t-esc="inr(m.profit)"/>
+          </li>
+        </ul>
+      </div>
+      <div class="dh-card dh-chart" t-if="c.operators.length">
+        <div class="dh-chart-head"><h3 t-esc="w.op_title"/></div>
+        <ul class="dh-hbars">
+          <li t-foreach="c.operators" t-as="o" t-key="o.id" t-on-click="() => this.openRec('hr.employee', o.id)">
+            <span class="dh-hb-name"><t t-esc="o.name"/><small t-esc="w.jobs_n(o.jobs) + ' · ' + o.hours + ' ' + w.hrs"/></span>
+            <span class="dh-hb-track"><span class="dh-hb-fill op" t-att-style="'width:' + pct(o.revenue, opMax) + '%'"/></span>
+            <span class="dh-hb-val dh-num" t-esc="inr(o.revenue)"/>
+          </li>
+        </ul>
+        <button class="dh-btn ghost dh-chart-more" t-on-click="() => this.open('dharti_rental.action_owner_board')" t-esc="w.all_reports"/>
+      </div>
+    </section>
 
     <h2 class="dh-section" t-esc="w.todo"/>
     <ol class="dh-todo" t-if="hasWork">
@@ -288,6 +339,22 @@ class OwnerHome extends Component {
         return new Date(iso + "T00:00:00").toLocaleDateString(this.lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short" });
     }
 
+    pct(v, max) {
+        return max > 0 ? Math.max(Math.round((v / max) * 100), v ? 2 : 0) : 0;
+    }
+
+    get weekMax() {
+        return Math.max(0, ...this.state.d.charts.weeks.map((w) => w.billed));
+    }
+
+    get profitMax() {
+        return Math.max(0, ...this.state.d.charts.machines.map((m) => Math.abs(m.profit)));
+    }
+
+    get opMax() {
+        return Math.max(0, ...this.state.d.charts.operators.map((o) => o.revenue));
+    }
+
     get hasWork() {
         const d = this.state.d;
         return d.next || d.messages.length || d.no_name.length || d.to_bill.length || d.down.length || d.service_due.length
@@ -400,6 +467,7 @@ class MachinesSimple extends Component {
             <small t-if="m.until" t-esc="w.till(m.until)"/>
             <small class="bad" t-if="m.late_days" t-esc="lateText(m.late_days)"/>
           </div>
+          <div class="dh-mmeta" t-if="m.operator"><t t-esc="w.op_label"/> <t t-esc="m.operator"/></div>
           <div class="dh-mmeta" t-if="!m.tool and m.to_service !== null">
             <span class="dh-num" t-esc="m.hours"/> <t t-esc="w.hours"/>
             <t t-if="!m.service_due"> · <t t-esc="w.to_service(m.to_service)"/></t>
@@ -437,7 +505,7 @@ class MachinesSimple extends Component {
     look(m) {
         if (m.status === "down") return "down";
         if (m.status === "service") return "service";
-        if (m.with) return "out";
+        if (m.with || m.status === "working" || m.status === "lent") return "out";
         if (m.service_due) return "due";
         return "ready";
     }

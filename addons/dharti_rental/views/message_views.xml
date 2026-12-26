@@ -80,7 +80,7 @@
         <field name="name">Inbox</field>
         <field name="res_model">dharti.message</field>
         <field name="view_mode">list,form</field>
-        <field name="context">{'search_default_incoming': 1}</field>
+        <field name="context">{'search_default_incoming': 1, 'group_by': ['channel']}</field>
         <field name="help" type="html"><p class="o_view_nocontent_smiling_face">No messages yet.</p>
             <p>WhatsApp messages, voice notes, SMS and missed calls appear here as they arrive.</p></field>
     </record>

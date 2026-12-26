@@ -88,7 +88,7 @@ class DhartiBooking(models.Model):
     _order = 'queue_priority desc, request_at, id'
 
     name = fields.Char(default=lambda self: _('New'), readonly=True, copy=False)
-    state = fields.Selection(STATES, default='request', required=True, tracking=True, index=True)
+    state = fields.Selection(STATES, default='request', required=True, tracking=True, index=True, group_expand=True)
     channel = fields.Selection(CHANNELS, default='call', required=True)
     request_at = fields.Datetime('Asked on', default=fields.Datetime.now, required=True, readonly=True,
                                  help="Queue order is by this time. It is set once and never edited.")
@@ -146,16 +146,17 @@ class DhartiBooking(models.Model):
     idle_billable = fields.Boolean('Bill idle time', tracking=True,
                                    help="Off by default: time stuck in the field is not charged unless the owner decides.")
     farmer_confirmed_at = fields.Datetime(readonly=True, tracking=True)
-    farmer_confirm_method = fields.Selection([('otp', 'OTP to farmer phone'), ('signature', 'Signed on operator phone')],
+    farmer_confirm_method = fields.Selection([('otp', 'OTP to farmer phone'), ('signature', 'Signed on operator phone'),
+                                              ('office', 'Told the office by phone')],
                                              readonly=True)
     farmer_signature = fields.Binary(attachment=True, readonly=True)
     confirm_otp = fields.Char(groups='base.group_system', copy=False)
     confirm_otp_expiry = fields.Datetime(groups='base.group_system', copy=False)
     diesel_ids = fields.One2many('dharti.diesel', 'booking_id')
 
-    billable_qty = fields.Float(compute='_compute_billable', digits=(8, 2))
-    unit_price = fields.Float(compute='_compute_billable', digits=(10, 2))
-    amount = fields.Float(compute='_compute_billable', digits=(10, 2))
+    billable_qty = fields.Float(compute='_compute_billable', store=True, digits=(8, 2))
+    unit_price = fields.Float(compute='_compute_billable', store=True, digits=(10, 2))
+    amount = fields.Float('Amount (₹)', compute='_compute_billable', store=True, digits=(10, 2))
     invoice_id = fields.Many2one('account.move', readonly=True, copy=False)
     payment_state = fields.Selection(related='invoice_id.payment_state')
     pay_by = fields.Date('Farmer will pay by', help="e.g. after the crop is sold at the mandi")
@@ -296,7 +297,7 @@ class DhartiBooking(models.Model):
 
     def _candidate_machines(self, kind):
         return self.env['maintenance.equipment'].search([
-            ('is_dharti_machine', '=', True), ('dharti_kind_id', '=', kind.id), ('dharti_status', '=', 'ready')])
+            ('is_dharti_machine', '=', True), ('dharti_kind_id', '=', kind.id), ('dharti_status', 'in', ('ready', 'working'))])
 
     def _candidate_operators(self):
         kinds = self.service_id.dharti_kind_ids
@@ -439,6 +440,27 @@ class DhartiBooking(models.Model):
                         'default_booking_id': self.id, 'default_deposit': 1000.0},
         }
 
+    def _job_entry(self, mode):
+        self.ensure_one()
+        return {'type': 'ir.actions.act_window', 'res_model': 'dharti.job.entry', 'view_mode': 'form',
+                'views': [[False, 'form']], 'target': 'new',
+                'name': _("Start the job") if mode == 'start' else _("Finish the job"),
+                'context': {'default_booking_id': self.id, 'default_mode': mode}}
+
+    def action_job_start_entry(self):
+        return self._job_entry('start')
+
+    def action_job_finish_entry(self):
+        return self._job_entry('finish')
+
+    def action_office_confirm(self):
+        """The farmer agreed to the recorded work over the phone with the office."""
+        for b in self:
+            if b.state != 'in_progress' or not b.job_ended_at:
+                raise UserError(_("Finish the job record first (%s).", b.name))
+            b.with_context(dharti_office_entry=True).job_confirm()
+        return True
+
     def action_unschedule(self):
         for b in self.filtered(lambda x: x.state == 'scheduled'):
             b.allocation_ids.unlink()
@@ -470,6 +492,7 @@ class DhartiBooking(models.Model):
         if photo:
             vals['meter_start_photo'] = photo
         self.write(vals)
+        self.equipment_ids._dharti_job_started(self)
         if hour_meter + 0.05 < meter:
             self.message_post(body=_("Start reading %(r)s is below the last recorded engine hours %(m)s.",
                                      r=hour_meter, m=meter))
@@ -486,7 +509,7 @@ class DhartiBooking(models.Model):
         area = vals.get('area_done_acres') or 0.0
         if unit == 'acre' and area <= 0:
             raise ValidationError(_("Enter the area covered."))
-        if not vals.get('field_photo'):
+        if not vals.get('field_photo') and not self.env.context.get('dharti_office_entry'):
             raise ValidationError(_("A photo of the finished field is required."))
         write = {k: vals[k] for k in ('hour_meter_end', 'area_done_acres', 'idle_minutes', 'idle_reason',
                                       'meter_end_photo', 'field_photo', 'gps_acres') if k in vals}
@@ -495,6 +518,7 @@ class DhartiBooking(models.Model):
         if vals.get('boundary_geojson') and vals.get('gps_acres'):
             self.field_id.write({'boundary_geojson': vals['boundary_geojson'], 'measured_acres': vals['gps_acres']})
         self.equipment_ids._dharti_record_hours(end)
+        self.equipment_ids._dharti_job_ended()
         return True
 
     def job_request_otp(self):
@@ -516,6 +540,8 @@ class DhartiBooking(models.Model):
             method = 'otp'
         elif signature:
             method = 'signature'
+        elif self.env.context.get('dharti_office_entry'):
+            method = 'office'
         else:
             raise ValidationError(_("The farmer must confirm with the code sent to their phone or sign."))
         me.write({'farmer_confirmed_at': fields.Datetime.now(), 'farmer_confirm_method': method,
@@ -563,8 +589,8 @@ class DhartiBooking(models.Model):
             move = moves.create({
                 'move_type': 'out_invoice',
                 'partner_id': b.farmer_id.id,
-                'invoice_date': fields.Date.context_today(b),
-                'invoice_date_due': b.pay_by or fields.Date.context_today(b),
+                'invoice_date': self.env.context.get('dharti_invoice_date') or fields.Date.context_today(b),
+                'invoice_date_due': b.pay_by or self.env.context.get('dharti_invoice_date') or fields.Date.context_today(b),
                 'dharti_booking_ids': [(4, b.id)],
                 'invoice_line_ids': [(0, 0, {
                     'product_id': b.service_id.id,

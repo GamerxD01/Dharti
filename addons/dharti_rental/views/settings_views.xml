@@ -86,6 +86,15 @@
                             </div>
                         </setting>
                     </block>
+                    <block title="Demo data">
+                        <setting string="Demo season" help="Ten weeks of made-up farmers, operators, jobs, bills, payments, diesel, tools and repairs, so every screen has something to show. Demo farmers never get an SMS, WhatsApp or call. Takes about 3 to 5 minutes. Remove it before real use.">
+                            <div class="mt8">
+                                <button name="action_dharti_load_demo" type="object" string="Load demo season" class="btn btn-primary me-2"/>
+                                <button name="action_dharti_remove_demo" type="object" string="Remove demo data" class="btn btn-secondary"
+                                        confirm="Remove every demo farmer, booking, bill, payment, tool loan, repair and message?"/>
+                            </div>
+                        </setting>
+                    </block>
                     <block title="Fast2SMS (SMS without a SIM)">
                         <setting string="Fast2SMS" help="Quick SMS route, no DLT registration needed. Used when no Android gateway is set up.">
                             <field name="dharti_fast2sms_key" password="True"/>

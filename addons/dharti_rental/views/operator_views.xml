@@ -11,6 +11,7 @@
                 <field name="mobile_phone" string="Phone" widget="phone"/>
                 <field name="dharti_kind_ids" string="Can run" widget="many2many_tags" options="{'no_create': True}"/>
                 <field name="dharti_hourly_rate" string="Pay per hour"/>
+                <field name="dharti_machine_now_ids" string="Machine now" widget="many2many_tags" readonly="1" optional="show"/>
                 <field name="is_dharti_mechanic" string="Also mechanic" optional="show"/>
                 <field name="is_dharti_operator" column_invisible="1"/>
                 <field name="currency_id" column_invisible="1"/>
@@ -24,6 +25,14 @@
         <field name="arch" type="xml">
             <form string="Operator">
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_dharti_open_jobs" type="object" class="oe_stat_button" icon="fa-tasks">
+                            <field name="dharti_job_count" widget="statinfo" string="Jobs done"/>
+                        </button>
+                        <button name="action_dharti_open_jobs" type="object" class="oe_stat_button" icon="fa-inr">
+                            <field name="dharti_revenue" widget="statinfo" string="Brought in"/>
+                        </button>
+                    </div>
                     <div class="oe_title"><h1><field name="name" placeholder="Operator's name"/></h1></div>
                     <group>
                         <group>
@@ -36,6 +45,16 @@
                             <field name="is_dharti_operator" string="Machine operator"/>
                             <field name="is_dharti_mechanic" string="Also mechanic"/>
                             <field name="user_id" string="Login for the phone app"/>
+                        </group>
+                    </group>
+                    <group string="Work so far">
+                        <group>
+                            <field name="dharti_job_hours"/>
+                            <field name="dharti_pay_due"/>
+                            <field name="dharti_diesel_litres"/>
+                        </group>
+                        <group>
+                            <field name="dharti_machine_now_ids" widget="many2many_tags" readonly="1"/>
                         </group>
                     </group>
                     <p class="text-muted">Days off: Employees → Time Off. An operator on leave is never given a job that day.</p>

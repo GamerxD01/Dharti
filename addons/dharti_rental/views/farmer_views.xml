@@ -88,7 +88,7 @@
         <field name="res_model">res.partner</field>
         <field name="view_mode">list,form</field>
         <field name="domain">[('is_farmer', '=', True)]</field>
-        <field name="context">{'default_is_farmer': True, 'default_dharti_lang': 'hi'}</field>
+        <field name="context">{'default_is_farmer': True, 'default_dharti_lang': 'hi', 'search_default_by_village': 1}</field>
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_farmer_list')})]"/>
         <field name="search_view_id" ref="view_farmer_search"/>
     </record>

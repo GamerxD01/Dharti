@@ -40,6 +40,19 @@ def _num(token):
         return HINDI_NUMBERS.get(token.lower())
 
 
+
+_DEV_DROP = {chr(c) for c in range(0x0900, 0x0904)} | {chr(c) for c in range(0x0904, 0x0915)} \
+    | {chr(c) for c in range(0x093A, 0x0950) if c not in (0x093D,)} | {'\u0962', '\u0963'}
+
+
+def _skeleton(word):
+    """Consonants of a name, so vowel slips in speech-to-text still match: गोलावाट -> गलवट, gulawat -> glwt."""
+    w = (word or '').lower().replace(' ', '')
+    if any('\u0900' <= c <= '\u097f' for c in w):
+        return ''.join(c for c in w if c not in _DEV_DROP and '\u0900' <= c <= '\u097f')
+    w = w.replace('w', 'v').replace('ph', 'f').replace('kh', 'k').replace('gh', 'g').replace('th', 't').replace('dh', 'd')
+    return ''.join(c for c in w if c.isalpha() and c not in 'aeiouyh')
+
 class DhartiIntake(models.AbstractModel):
     _name = 'dharti.intake'
     _description = 'Turn farmer messages into draft bookings'
@@ -99,19 +112,27 @@ class DhartiIntake(models.AbstractModel):
             except ValueError:
                 pass
 
-        # village: closest name among known villages
+        # village: closest name among known villages. Speech-to-text often gets the vowels of a village
+        # name wrong (गुलावट heard as गोलावाट), so names are also compared by their consonants alone.
         villages = self.env['dharti.village'].sudo().search([])
-        names = {}
+        names, skeletons = {}, {}
         for v in villages:
             for n in (v.name, v.name_hi):
                 if n:
                     names[n.lower()] = v.id
-        for tok in tokens:
-            if len(tok) < 3:
-                continue
+                    sk = _skeleton(n)
+                    if len(sk) >= 3:
+                        skeletons.setdefault(sk, set()).add(v.id)
+        candidates = [t for t in tokens if len(t) >= 3]
+        candidates += [a + ' ' + b for a, b in zip(tokens, tokens[1:])]  # two-word names: तिल्लौर खुर्द
+        for tok in candidates:
             match = difflib.get_close_matches(tok, names.keys(), n=1, cutoff=0.82)
             if match:
                 out['village_id'] = names[match[0]]
+                break
+            ids = skeletons.get(_skeleton(tok))
+            if ids and len(ids) == 1:  # only when the consonants point to exactly one village
+                out['village_id'] = next(iter(ids))
                 break
         return out
 

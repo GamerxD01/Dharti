@@ -119,3 +119,11 @@ class TestExtras(TransactionCase):
         self.assertEqual(sent, ['short SMS'])
         self.assertEqual(out.fallback_id.channel, 'sms')
         self.assertEqual(out.fallback_id.state, 'sent')
+
+    def test_village_heard_with_wrong_vowels(self):
+        v = self.env['dharti.village'].search([('name', '=', 'Gulawat')], limit=1) or self.env['dharti.village'].create(
+            {'name': 'Gulawat', 'name_hi': 'गुलावट', 'district_id': self.village.district_id.id})
+        parsed = self.env['dharti.intake']._parse('सीड ड्रिल चाहिए, आठ बीघा गोलावाट कल।')
+        self.assertEqual(parsed.get('village_id'), v.id)
+        self.assertEqual(parsed.get('service_id'), self.env.ref('dharti_rental.svc_seed_drill').id)
+        self.assertEqual(parsed['area'], {'value': 8.0, 'unit': 'bigha'})

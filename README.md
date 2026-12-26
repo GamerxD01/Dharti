@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="branding/dharti-logo.png" alt="Dharti Agri Rentals" width="460">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/dharti-logo-dark.png">
+    <img src="branding/dharti-logo.png" alt="Dharti Agri Rentals" width="460">
+  </picture>
 </p>
 
 <h3 align="center">A farmer calls from a keypad phone, says what he needs in Hindi, and gets a call back when the tractor is booked.</h3>

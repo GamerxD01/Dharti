@@ -1,5 +1,5 @@
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import requests
 
@@ -9,6 +9,7 @@ from odoo.exceptions import UserError
 _logger = logging.getLogger(__name__)
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 
 
 class DhartiDistrict(models.Model):
@@ -60,7 +61,11 @@ class DhartiVillage(models.Model):
             v.sowing_open = bool(v.rain_threshold_mm) and v.season_rain_mm >= v.rain_threshold_mm
 
     def _fetch_season_rain(self):
-        """Cumulative rain_sum from Open-Meteo for the season start up to today."""
+        """Cumulative daily rain_sum from the season start to today.
+
+        Open-Meteo's archive covers old days (it lags about 5 days); the forecast API's past_days
+        covers the most recent ones. Each day is counted once.
+        """
         self.ensure_one()
         if not (self.latitude and self.longitude):
             raise UserError(_("Village %s has no coordinates.", self.name))
@@ -68,22 +73,25 @@ class DhartiVillage(models.Model):
         today = fields.Date.today()
         if start > today:
             return 0.0
-        past_days = min((today - start).days, 92)  # forecast API serves up to 92 past days
-        resp = requests.get(OPEN_METEO_URL, params={
-            'latitude': self.latitude,
-            'longitude': self.longitude,
-            'daily': 'rain_sum',
-            'timezone': 'Asia/Kolkata',
-            'past_days': past_days,
-            'forecast_days': 1,
-        }, timeout=20)
-        resp.raise_for_status()
-        daily = resp.json().get('daily', {})
-        total = 0.0
-        for day, mm in zip(daily.get('time', []), daily.get('rain_sum', [])):
-            if mm is not None and fields.Date.to_date(day) >= start and fields.Date.to_date(day) <= today:
-                total += mm
-        return round(total, 1)
+        base = {'latitude': self.latitude, 'longitude': self.longitude, 'daily': 'rain_sum', 'timezone': 'Asia/Kolkata'}
+        days = {}
+        recent_from = max(start, today - timedelta(days=7))
+        try:
+            if recent_from > start:
+                r = requests.get(OPEN_METEO_ARCHIVE, timeout=30, params=dict(base, start_date=start.isoformat(),
+                                                                         end_date=(recent_from - timedelta(days=1)).isoformat()))
+                r.raise_for_status()
+                d = r.json().get('daily', {})
+                days.update(zip(d.get('time', []), d.get('rain_sum', [])))
+            r = requests.get(OPEN_METEO_URL, timeout=20, params=dict(base, past_days=(today - recent_from).days, forecast_days=1))
+            r.raise_for_status()
+            d = r.json().get('daily', {})
+            for day, mm in zip(d.get('time', []), d.get('rain_sum', [])):
+                if recent_from.isoformat() <= day <= today.isoformat():
+                    days[day] = mm
+        except requests.RequestException as e:
+            raise UserError(_("Could not reach Open-Meteo for %(v)s: %(e)s", v=self.name, e=e)) from e
+        return round(sum(mm for mm in days.values() if mm is not None), 1)
 
     def action_check_rain(self):
         for v in self:

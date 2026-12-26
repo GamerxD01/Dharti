@@ -178,3 +178,25 @@ class TestDharti(TransactionCase):
         self.assertEqual(msg.booking_id.field_id, self.field)  # returning farmer, same field reused
         again = self.env['dharti.message']._ingest('whatsapp', '919876543210', body='dup', external_id='wamid.test1')
         self.assertFalse(again)
+
+    def test_rain_sum_archive_plus_recent(self):
+        from datetime import date as D
+        today = D.today()
+        self.village.season_start = today - timedelta(days=20)
+
+        class R:
+            def __init__(self, data): self.data = data
+            def raise_for_status(self): pass
+            def json(self): return {'daily': self.data}
+
+        def fake_get(url, params=None, timeout=None):
+            if 'archive' in url:
+                s, e = D.fromisoformat(params['start_date']), D.fromisoformat(params['end_date'])
+                n = (e - s).days + 1
+                return R({'time': [(s + timedelta(days=i)).isoformat() for i in range(n)], 'rain_sum': [5.0] * n})
+            past = params['past_days']
+            return R({'time': [(today - timedelta(days=past - i)).isoformat() for i in range(past + 2)],
+                      'rain_sum': [1.0] * (past + 2)})  # includes tomorrow, which must be ignored
+        with patch('odoo.addons.dharti_rental.models.village.requests.get', side_effect=fake_get):
+            total = self.village._fetch_season_rain()
+        self.assertEqual(total, 13 * 5.0 + 8 * 1.0)  # 13 archive days, 7 recent days + today

@@ -193,3 +193,18 @@ class TestKeypad(TransactionCase):
         self.assertEqual(gets[0][1]['params']['route'], 'q')
         self.assertEqual(gets[0][1]['params']['numbers'], '9111111111')
         self.assertEqual(gets[0][1]['headers']['authorization'], 'F2S')
+
+    def test_keypad_menu_digit(self):
+        drill = self.env.ref('dharti_rental.svc_seed_drill')
+        self.env['dharti.field'].create({'farmer_id': self.keypad.id, 'village_id': self.village.id, 'name': 'Khet',
+                                         'entered_value': 8, 'entered_unit': 'bigha'})
+        m = self.env['dharti.message'].with_context(dharti_service_id=drill.id)._ingest(
+            'voice', '+91' + self.keypad.phone, body='Keypad 2: seed drill', external_id='ivr1')
+        self.assertEqual(m.state, 'parsed')
+        self.assertEqual(m.booking_id.service_id, drill)
+        self.assertEqual(m.booking_id.channel, 'voice_call')
+        self.assertIn('sms', [c for c, _t in self.sent])
+        # an unknown caller with no village is handed to staff and gets the SMS help text
+        u = self.env['dharti.message'].with_context(dharti_service_id=drill.id)._ingest(
+            'voice', '+919333333333', body='Keypad 2', external_id='ivr2')
+        self.assertEqual(u.state, 'needs_staff')

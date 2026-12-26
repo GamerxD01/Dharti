@@ -181,6 +181,33 @@ class DhartiWebhooks(http.Controller):
             Msg._ingest('missed_call', number, body='Exotel call without a recording', kind='call', external_id=sid)
         return Response('ok', status=200)
 
+    # Keypad menu: the farmer presses one digit in the Gather applet.
+    MENU = {'1': 'svc_rotavator', '2': 'svc_seed_drill', '3': 'svc_harvester',
+            '4': 'svc_straw_reaper', '5': 'svc_small_tools'}
+
+    @http.route('/dharti/hook/exotel/menu', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
+    def exotel_menu(self, **kw):
+        """Passthru after the Gather applet: CallFrom and digits (sent quoted, e.g. "1") arrive as parameters."""
+        token = self._param('hook_token')
+        if not token or not hmac.compare_digest(kw.get('token', ''), token):
+            return Response('forbidden', status=403)
+        number, sid = kw.get('CallFrom') or kw.get('From'), kw.get('CallSid')
+        digit = (kw.get('digits') or kw.get('Digits') or '').strip().strip('"').strip()[:1]
+        if not number:
+            return Response('ok', status=200)
+        Msg = request.env['dharti.message'].sudo()
+        if digit == '9':
+            Msg.with_context(dharti_callback_delay=8)._ingest(
+                'missed_call', number, body='Keypad 9: call me back', kind='call', external_id=sid)
+            return Response('ok', status=200)
+        service = request.env(su=True).ref('dharti_rental.' + self.MENU[digit], raise_if_not_found=False) if digit in self.MENU else False
+        if service:
+            body = f"Keypad {digit}: {service.dharti_name_hi or service.name}"
+            Msg.with_context(dharti_service_id=service.id)._ingest('voice', number, body=body, external_id=sid)
+        else:
+            Msg._ingest('voice', number, body=f"Keypad: no valid key ({digit or 'none'})", external_id=sid)
+        return Response('ok', status=200)
+
     @http.route('/dharti/hook/exotel/missed', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
     def exotel_missed(self, **kw):
         """Optional missed-call flow (Passthru then Hangup): Dharti calls the farmer back."""

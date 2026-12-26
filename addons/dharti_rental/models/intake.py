@@ -145,6 +145,8 @@ class DhartiIntake(models.AbstractModel):
                 return
 
         parsed = self._parse(text)
+        if self.env.context.get('dharti_service_id'):  # keypad menu chose the machine
+            parsed['service_id'] = self.env.context['dharti_service_id']
         msg.parsed_json = json.dumps(parsed, ensure_ascii=False, default=str)
         partner = msg.partner_id
         if not partner:

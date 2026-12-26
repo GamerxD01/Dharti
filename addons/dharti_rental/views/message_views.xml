@@ -51,6 +51,7 @@
                         <field name="body" readonly="1"/>
                         <field name="transcript" readonly="1" invisible="not transcript"/>
                         <field name="error" readonly="1" invisible="not error"/>
+                        <field name="fallback_id" invisible="not fallback_id"/>
                         <field name="parsed_json" readonly="1" invisible="not parsed_json" groups="base.group_no_one"/>
                     </group>
                 </sheet>

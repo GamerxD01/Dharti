@@ -105,3 +105,17 @@ class TestExtras(TransactionCase):
             m = self.env['dharti.message']._ingest('whatsapp', '+919555500000', body='help', external_id='wa-new1')
         self.assertEqual(m.state, 'needs_staff')
         self.assertEqual(sent, ['whatsapp'])
+
+    def test_whatsapp_failure_resent_by_sms(self):
+        Msg = self.env['dharti.message']
+        out = Msg.create({'direction': 'out', 'channel': 'whatsapp', 'phone': '+919777700000', 'body': 'long WhatsApp text',
+                          'sms_fallback_text': 'short SMS', 'state': 'sent', 'external_id': 'wamid.X1'})
+        sent = []
+        with patch.object(type(Msg), '_sms_ready', return_value=True), \
+                patch.object(type(Msg), '_sms_send', lambda self, text: (sent.append(text), self.write({'state': 'sent'}))):
+            out._wa_delivery_failed('[{"code": 131031}]')
+            out._wa_delivery_failed('[{"code": 131031}]')  # a repeated report does not send twice
+        self.assertEqual(out.state, 'failed')
+        self.assertEqual(sent, ['short SMS'])
+        self.assertEqual(out.fallback_id.channel, 'sms')
+        self.assertEqual(out.fallback_id.state, 'sent')

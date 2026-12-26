@@ -46,11 +46,10 @@ class DhartiWebhooks(http.Controller):
                         _logger.exception("WhatsApp message %s failed", m.get('id'))
                 for st in value.get('statuses', []):
                     out = Msg.search([('channel', '=', 'whatsapp'), ('external_id', '=', st.get('id'))], limit=1)
-                    if out:
-                        vals = {'state': WA_STATUS.get(st.get('status'), out.state)}
-                        if st.get('errors'):
-                            vals['error'] = json.dumps(st['errors'])[:1000]
-                        out.write(vals)
+                    if out and st.get('status') == 'failed':
+                        out._wa_delivery_failed(json.dumps(st.get('errors') or [])[:1000])
+                    elif out and out.state != 'failed':
+                        out.write({'state': WA_STATUS.get(st.get('status'), out.state)})
         return Response('ok', status=200)  # Meta retries on anything else
 
     def _wa_message(self, Msg, m):

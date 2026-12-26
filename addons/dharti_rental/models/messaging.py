@@ -147,6 +147,9 @@ class DhartiMessage(models.Model):
     booking_id = fields.Many2one('dharti.booking', index=True)
     parsed_json = fields.Text(readonly=True)
     sms_parts = fields.Integer('SMS parts', readonly=True)
+    sms_fallback_text = fields.Text('SMS version', readonly=True,
+                                    help="Sent by SMS if WhatsApp later reports that it could not deliver.")
+    fallback_id = fields.Many2one('dharti.message', 'Resent as SMS', readonly=True)
     summary = fields.Char(compute='_compute_summary')
 
     _external_uniq = models.Constraint('UNIQUE (channel, external_id)', 'Duplicate message delivery ignored.')
@@ -240,7 +243,7 @@ class DhartiMessage(models.Model):
         """Send on the chosen channel, fall back to SMS, and log every attempt, sent or not."""
         channel = channel or self._channel_for(partner)
         msg = self.sudo().create({'direction': 'out', 'channel': channel, 'phone': partner.phone,
-                                  'partner_id': partner.id, 'body': text,
+                                  'partner_id': partner.id, 'body': text, 'sms_fallback_text': sms_text or False,
                                   'booking_id': booking.id if booking else False, 'state': 'new'})
         errors = []
         if channel == 'whatsapp':
@@ -261,6 +264,23 @@ class DhartiMessage(models.Model):
         if booking:
             booking.message_post(body=_("Message to farmer not delivered: %s", msg.error or _("no channel set up")))
         return False
+
+    def _wa_delivery_failed(self, errors):
+        """Meta accepted a WhatsApp message but later reported it undelivered: send it by SMS instead,
+        so the farmer still hears from us (e.g. account restricted, number not on WhatsApp)."""
+        self.ensure_one()
+        vals = {'state': 'failed', 'error': errors}
+        if self.direction == 'out' and not self.fallback_id and self._sms_ready():
+            body = self.sms_fallback_text or self.body
+            sms = self.sudo().create({'direction': 'out', 'channel': 'sms', 'phone': self.phone,
+                                      'partner_id': self.partner_id.id, 'booking_id': self.booking_id.id,
+                                      'body': body, 'sms_parts': sms_segments(body), 'state': 'new'})
+            try:
+                sms._sms_send(body)
+            except Exception as e:
+                sms.write({'state': 'failed', 'error': f"SMS: {e}"[:500]})
+            vals['fallback_id'] = sms.id
+        self.write(vals)
 
     def _wa_in_session(self):
         since = fields.Datetime.now() - timedelta(hours=23, minutes=50)

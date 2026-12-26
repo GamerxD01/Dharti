@@ -271,6 +271,7 @@ class DhartiIntake(models.AbstractModel):
             target = who or self.env['res.partner'].new({'name': '', 'phone': msg.phone, 'dharti_lang': 'hi'})
             Msg = self.env['dharti.message']
             if msg.channel == 'whatsapp':  # they just wrote to us, so a WhatsApp reply is allowed
-                Msg._send(target, Msg._render(target, 'help'), channel='whatsapp')
+                Msg._send(target, Msg._render(target, 'help'), sms_text=Msg._render(target, 'help', channel='sms'),
+                          channel='whatsapp')
             else:
                 Msg._send(target, Msg._render(target, 'help', channel='sms'))

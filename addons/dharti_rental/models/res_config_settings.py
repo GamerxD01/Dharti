@@ -22,6 +22,10 @@ class ResConfigSettings(models.TransientModel):
     dharti_confirm_calls = fields.Boolean('Confirm bookings by phone call', config_parameter='dharti.confirm_calls',
                                           help="Calls the farmer in Hindi when a request is queued and when the machine "
                                                "is booked. If the call is not picked up, the same message goes by SMS.")
+    dharti_confirm_call_via = fields.Selection([('exotel', 'Exotel (Indian number, Sarvam voice)'), ('twilio', 'Twilio')],
+                                               'Call through', config_parameter='dharti.confirm_call_via', default='exotel')
+    dharti_exotel_confirm_flow_id = fields.Char('Exotel confirm flow ID', config_parameter='dharti.exotel_confirm_flow_id',
+                                                help="A second Exotel flow: Voicebot (wss://VOICE-TUNNEL/media?token=TOKEN&mode=confirm) → Hangup.")
     dharti_confirm_call_from = fields.Char('Call from (Twilio number)', config_parameter='dharti.confirm_call_from',
                                            help="A number you bought in Twilio, e.g. +1 415 555 0100.")
     dharti_confirm_call_voice = fields.Char('Hindi voice', config_parameter='dharti.confirm_call_voice',

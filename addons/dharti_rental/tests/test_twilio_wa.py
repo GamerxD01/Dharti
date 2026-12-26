@@ -77,6 +77,7 @@ class TestTwilioWhatsApp(HttpCase):
     def test_confirmation_call_then_sms_if_unanswered(self):
         P = self.env['ir.config_parameter'].sudo()
         P.set_param('dharti.confirm_calls', 'True')
+        P.set_param('dharti.confirm_call_via', 'twilio')
         P.set_param('dharti.confirm_call_from', '+14155550100')
         P.set_param('dharti.public_url', self.base_url())
         Msg = self.env['dharti.message']
@@ -118,3 +119,60 @@ class TestTwilioWhatsApp(HttpCase):
         from ..models.messaging import _spoken_time
         self.assertEqual(_spoken_time(datetime(2026, 12, 27, 6, 0)), 'सुबह 6 बजे')
         self.assertEqual(_spoken_time(datetime(2026, 12, 27, 14, 30)), 'दोपहर 2 बजकर 30 मिनट पर')
+
+
+@tagged('post_install', '-at_install', 'dharti')
+class TestExotelConfirmCall(HttpCase):
+
+    def test_exotel_confirmation_call(self):
+        import io
+        import wave
+        P = self.env['ir.config_parameter'].sudo()
+        for k, v in {'confirm_calls': 'True', 'confirm_call_via': 'exotel', 'exotel_sid': 'bbau61', 'exotel_key': 'k',
+                     'exotel_token': 't', 'exotel_number': '07314625976', 'exotel_confirm_flow_id': '999',
+                     'sarvam_key': 's', 'hook_token': 'hk', 'public_url': 'https://tunnel.example'}.items():
+            P.set_param(f'dharti.{k}', v)
+        buf = io.BytesIO()
+        with wave.open(buf, 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(b'\x01\x00' * 8000)
+        wav = buf.getvalue()
+        posted = []
+
+        class R:
+            def __init__(self, d): self.d = d; self.status_code = 200; self.text = str(d)
+            def json(self): return self.d
+
+        def fake_post(url, timeout=None, auth=None, data=None, json=None, headers=None, **kw):
+            posted.append((url, data or json))
+            if 'sarvam' in url:
+                return R({'audios': [base64.b64encode(wav).decode()]})
+            return R({'Call': {'Sid': 'exocall1'}})
+
+        Msg = self.env['dharti.message']
+        farmer = self.env['res.partner'].create({'name': 'Ramu', 'phone': '9888822222', 'is_farmer': True})
+        with patch.object(requests, 'post', fake_post):
+            call = Msg._send_template(farmer, 'received', extra={'service': 'रोटावेटर', 'pos': 2,
+                                                                  'acres': '4.8', 'village': 'Sanwer'})
+        self.assertEqual(call.external_id, 'exocall1')
+        tts, connect = posted
+        self.assertIn('sarvam.ai', tts[0])
+        self.assertEqual(tts[1]['speech_sample_rate'], 8000)
+        self.assertIn('/start_voice/999', connect[1]['Url'])
+        self.assertEqual(connect[1]['From'], '09888822222')
+        self.assertEqual(connect[1]['CallerId'], '07314625976')
+        self.assertIn('confirm-status', connect[1]['StatusCallback'])
+
+        # the voicebot service fetches the audio for this call
+        r = self.url_open(f"{self.base_url()}/dharti/hook/voicebot/confirm-audio?token=hk&call_sid=exocall1")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.content, wav)
+        self.assertEqual(self.url_open(f"{self.base_url()}/dharti/hook/voicebot/confirm-audio?token=bad&call_sid=exocall1").status_code, 403)
+
+        # not answered: Exotel's status callback triggers the SMS
+        with patch.object(type(Msg), '_sms_ready', return_value=True), \
+                patch.object(type(Msg), '_sms_send', lambda self, t: self.write({'state': 'sent'})):
+            r = self.url_open(f"{self.base_url()}/dharti/hook/exotel/confirm-status?token=hk",
+                              data={'CallSid': 'exocall1', 'Status': 'no-answer'})
+        self.assertEqual(r.status_code, 200)
+        call.invalidate_recordset()
+        self.assertEqual(call.fallback_id.channel, 'sms')

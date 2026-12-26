@@ -71,8 +71,32 @@ async def post_to_odoo(token, caller, call_sid, pcm):
             log.info('call %s: Odoo answered %s', call_sid, r.status)
 
 
+def wav_to_pcm(data):
+    """8 kHz mono 16-bit PCM out of a WAV (Sarvam sends 8 kHz when asked)."""
+    with wave.open(io.BytesIO(data), 'rb') as w:
+        if w.getframerate() != RATE or w.getsampwidth() != 2 or w.getnchannels() != 1:
+            raise ValueError(f"need 8 kHz mono 16-bit, got {w.getframerate()} Hz x{w.getnchannels()}")
+        return w.readframes(w.getnframes())
+
+
+async def confirm(ws, token, sid, call_sid, custom):
+    """Confirmation call: fetch this call's Hindi message from Odoo, play it twice, then hang up."""
+    params = {'token': token, 'call_sid': call_sid or '', 'custom': custom or ''}
+    async with ClientSession(timeout=ClientTimeout(total=30)) as s:
+        async with s.get(f'{ODOO}/dharti/hook/voicebot/confirm-audio', params=params) as r:
+            if r.status != 200:
+                log.warning('call %s: no confirmation audio (%s)', call_sid, r.status)
+                return
+            pcm = wav_to_pcm(await r.read())
+    silence = b'\0' * (RATE * 2)  # one second
+    await send_audio(ws, sid, silence[: RATE] + pcm + silence + pcm + silence[: RATE])
+    # media is sent faster than it plays: wait for it to finish before closing the stream
+    await asyncio.sleep((len(pcm) * 2 + RATE * 3) / (RATE * 2) + 0.5)
+
+
 async def media(request):
     token = request.query.get('token', '')
+    mode = request.query.get('mode', 'listen')
     ws = web.WebSocketResponse(heartbeat=20)
     await ws.prepare(request)
     sid = caller = call_sid = None
@@ -87,7 +111,15 @@ async def media(request):
             st = data.get('start') or {}
             sid = data.get('stream_sid') or st.get('stream_sid')
             caller, call_sid = st.get('from'), st.get('call_sid')
-            token = token or (st.get('custom_parameters') or {}).get('token', '')
+            cp = st.get('custom_parameters') or {}
+            token = token or cp.get('token', '')
+            if (cp.get('mode') or mode) == 'confirm':
+                try:
+                    await confirm(ws, token, sid, call_sid, cp.get('CustomField') or cp.get('custom_field'))
+                except Exception:
+                    log.exception('confirmation call %s failed', call_sid)
+                await ws.close()
+                return ws
             await send_audio(ws, sid, BEEP)
             started = time.monotonic()
         elif event == 'media':

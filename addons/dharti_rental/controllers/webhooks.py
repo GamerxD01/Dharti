@@ -1,3 +1,4 @@
+import base64
 import hmac
 import json
 import logging
@@ -214,6 +215,33 @@ class DhartiWebhooks(http.Controller):
         if call:
             call._confirm_call_ended(kw.get('CallStatus'))
         return Response('ok', status=200)
+
+    @http.route('/dharti/hook/exotel/confirm-status', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
+    def exotel_confirm_status(self, **kw):
+        """Exotel's final status for a confirmation call: completed, busy, no-answer or failed."""
+        token = self._param('hook_token')
+        if not token or not hmac.compare_digest(kw.get('token', ''), token):
+            return Response('forbidden', status=403)
+        call = request.env['dharti.message'].sudo().search(
+            [('channel', '=', 'voice'), ('external_id', '=', kw.get('CallSid'))], limit=1)
+        if call:
+            call._confirm_call_ended((kw.get('Status') or kw.get('CallStatus') or '').lower())
+        return Response('ok', status=200)
+
+    @http.route('/dharti/hook/voicebot/confirm-audio', type='http', auth='public', methods=['GET'], csrf=False)
+    def voicebot_confirm_audio(self, **kw):
+        """The voicebot service asks for the message to play on a confirmation call, by the call's SID."""
+        token = self._param('hook_token')
+        if not token or not hmac.compare_digest(kw.get('token', ''), token):
+            return Response('forbidden', status=403)
+        Msg = request.env['dharti.message'].sudo()
+        call = Msg.search([('channel', '=', 'voice'), ('direction', '=', 'out'),
+                           ('external_id', '=', kw.get('call_sid'))], limit=1)
+        if not call and (kw.get('custom') or '').startswith('dharti:'):
+            call = Msg.browse(int(kw['custom'].split(':')[1])).exists()
+        if not call or not call.attachment_id:
+            return Response('not found', status=404)
+        return Response(base64.b64decode(call.attachment_id.datas), status=200, content_type='audio/wav')
 
     # ------------------------------------------------------------------ Exotel (Indian ExoPhone)
     @http.route('/dharti/hook/exotel/recorded', type='http', auth='public', methods=['GET', 'POST'], csrf=False)

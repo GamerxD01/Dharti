@@ -124,6 +124,13 @@ continues, and posts the WAV to Odoo, which transcribes it with Sarvam and makes
 
 The keypad menu (`/dharti/hook/exotel/menu`, Gather applet) still works as a no-speech fallback.
 
+### Confirmation calls (Exotel + Sarvam voice)
+
+When a request joins the queue and again when the machine is booked, Dharti calls the farmer from the ExoPhone
+and reads the news in Hindi (Sarvam text-to-speech, said twice). Unanswered calls are followed by the same SMS.
+Make a second Exotel flow: **Voicebot** with `wss://VOICE-TUNNEL/media?token=TOKEN&mode=confirm` → **Hangup**,
+and put its ID in Settings → Confirmation calls.
+
 ## Make the webhooks reachable (free tunnel)
 
 Meta and the SMS app must reach your laptop over HTTPS:

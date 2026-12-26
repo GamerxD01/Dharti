@@ -63,11 +63,13 @@
                         </setting>
                     </block>
                     <block title="Confirmation calls">
-                        <setting string="Call the farmer" help="Twilio reads the confirmation in Hindi: once when the request joins the queue, once when the machine is booked. Unanswered calls are followed by SMS. Needs a Twilio number and India enabled in Twilio's Voice geo permissions.">
+                        <setting string="Call the farmer" help="Reads the confirmation in Hindi: once when the request joins the queue, once when the machine is booked. Unanswered calls are followed by SMS. Exotel uses your ExoPhone and Sarvam's Hindi voice.">
                             <field name="dharti_confirm_calls"/>
                             <div class="content-group" invisible="not dharti_confirm_calls">
-                                <div class="row mt8"><label class="col-lg-4" for="dharti_confirm_call_from"/><field name="dharti_confirm_call_from" class="col-lg-8" placeholder="+1415..."/></div>
-                                <div class="row"><label class="col-lg-4" for="dharti_confirm_call_voice"/><field name="dharti_confirm_call_voice" class="col-lg-8" placeholder="Google.hi-IN-Standard-A"/></div>
+                                <div class="row mt8"><label class="col-lg-4" for="dharti_confirm_call_via"/><field name="dharti_confirm_call_via" class="col-lg-8"/></div>
+                                <div class="row" invisible="dharti_confirm_call_via != 'exotel'"><label class="col-lg-4" for="dharti_exotel_confirm_flow_id"/><field name="dharti_exotel_confirm_flow_id" class="col-lg-8"/></div>
+                                <div class="row" invisible="dharti_confirm_call_via != 'twilio'"><label class="col-lg-4" for="dharti_confirm_call_from"/><field name="dharti_confirm_call_from" class="col-lg-8" placeholder="+1415..."/></div>
+                                <div class="row" invisible="dharti_confirm_call_via != 'twilio'"><label class="col-lg-4" for="dharti_confirm_call_voice"/><field name="dharti_confirm_call_voice" class="col-lg-8" placeholder="Google.hi-IN-Standard-A"/></div>
                             </div>
                         </setting>
                     </block>

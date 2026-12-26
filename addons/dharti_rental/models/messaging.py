@@ -562,13 +562,30 @@ class DhartiMessage(models.Model):
 
     @api.model
     def _confirm_calls_ready(self):
-        return bool(self._param('confirm_calls') == 'True' and self._param('voice_account_sid')
-                    and self._param('voice_auth_token') and self._param('confirm_call_from'))
+        if self._param('confirm_calls') != 'True':
+            return False
+        if self._param('confirm_call_via', 'exotel') == 'exotel':
+            return bool(self._param('exotel_sid') and self._param('exotel_key') and self._param('exotel_token')
+                        and self._param('exotel_number') and self._param('exotel_confirm_flow_id')
+                        and self._param('sarvam_key'))
+        return bool(self._param('voice_account_sid') and self._param('voice_auth_token') and self._param('confirm_call_from'))
+
+    @api.model
+    def _tts(self, text):
+        """Hindi speech for a phone line: Sarvam text-to-speech, 8 kHz WAV."""
+        r = requests.post('https://api.sarvam.ai/text-to-speech', timeout=60,
+                          headers={'api-subscription-key': self._param('sarvam_key')},
+                          json={'text': text, 'target_language_code': 'hi-IN', 'speech_sample_rate': 8000})
+        if r.status_code >= 300:
+            raise UserError(r.text[:500])
+        return base64.b64decode(r.json()['audios'][0])
 
     @api.model
     def _confirm_call(self, partner, spoken, sms_text, booking=None):
         """Phone the farmer and read the message in Hindi (said twice). Returns the logged call, or False
-        if Twilio would not place it, so the caller sends SMS instead."""
+        if the call could not be placed, so the caller sends SMS instead."""
+        if self._param('confirm_call_via', 'exotel') == 'exotel':
+            return self._exotel_confirm_call(partner, spoken, sms_text, booking)
         from xml.sax.saxutils import escape
         voice = self._param('confirm_call_voice')
         attrs = f' language="hi-IN"' + (f' voice="{escape(voice)}"' if voice else '')
@@ -589,6 +606,36 @@ class DhartiMessage(models.Model):
             if r.status_code >= 300:
                 raise UserError(r.text[:500])
             msg.write({'state': 'sent', 'external_id': r.json().get('sid')})
+            return msg
+        except Exception as e:
+            msg.write({'state': 'failed', 'error': f"Call: {e}"[:1000]})
+            return False
+
+    @api.model
+    def _exotel_confirm_call(self, partner, spoken, sms_text, booking=None):
+        """Exotel rings the farmer from the ExoPhone and runs the confirm flow (Voicebot applet); the voicebot
+        service fetches this message's Sarvam audio by the call's SID and plays it."""
+        msg = self.sudo().create({'direction': 'out', 'channel': 'voice', 'kind': 'call', 'phone': partner.phone,
+                                  'partner_id': partner.id or False, 'body': spoken, 'sms_fallback_text': sms_text,
+                                  'booking_id': booking.id if booking else False, 'state': 'new'})
+        try:
+            audio = self._tts(spoken)  # made before dialling, so a TTS problem never rings a silent call
+            msg.attachment_id = self.env['ir.attachment'].sudo().create({
+                'name': f'confirm-{msg.id}.wav', 'datas': base64.b64encode(audio), 'mimetype': 'audio/wav',
+                'res_model': 'dharti.message', 'res_id': msg.id})
+            sid, host = self._param('exotel_sid'), self._param('exotel_host', 'api.exotel.com')
+            dash = 'my.in.exotel.com' if host.startswith('api.in.') else 'my.exotel.com'
+            data = {'From': '0' + phone_key(partner.phone), 'CallerId': self._param('exotel_number'),
+                    'Url': f"http://{dash}/{sid}/exoml/start_voice/{self._param('exotel_confirm_flow_id')}",
+                    'CallType': 'trans', 'CustomField': f"dharti:{msg.id}"}
+            public, token = self._param('public_url').rstrip('/'), self._param('hook_token')
+            if public and token:
+                data['StatusCallback'] = f"{public}/dharti/hook/exotel/confirm-status?token={token}"
+            r = requests.post(f"https://{host}/v1/Accounts/{sid}/Calls/connect.json", timeout=20,
+                              auth=(self._param('exotel_key'), self._param('exotel_token')), data=data)
+            if r.status_code >= 300:
+                raise UserError(r.text[:500])
+            msg.write({'state': 'sent', 'external_id': (r.json() or {}).get('Call', {}).get('Sid')})
             return msg
         except Exception as e:
             msg.write({'state': 'failed', 'error': f"Call: {e}"[:1000]})

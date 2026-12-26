@@ -98,3 +98,10 @@ class TestExtras(TransactionCase):
         m = self.env['dharti.message']._ingest('whatsapp', '+91' + self.members[0].phone, body='DELETE', external_id='del1')
         self.assertEqual(m.state, 'needs_staff')
         self.assertIn('delete', m.error.lower())
+
+    def test_new_whatsapp_sender_gets_help(self):
+        sent = []
+        with patch.object(type(self.env['dharti.message']), '_send', lambda self, p, text, *a, **k: sent.append(k.get('channel'))):
+            m = self.env['dharti.message']._ingest('whatsapp', '+919555500000', body='help', external_id='wa-new1')
+        self.assertEqual(m.state, 'needs_staff')
+        self.assertEqual(sent, ['whatsapp'])

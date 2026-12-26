@@ -130,6 +130,10 @@ class DhartiIntake(models.AbstractModel):
             return
 
         text = (msg.transcript or msg.body or '').strip()
+        if not msg.partner_id and text.lower().strip(' .!?') in self.COMMANDS['help'] + ('hi', 'hello', 'namaste', 'नमस्ते'):
+            # a new sender saying hello or asking for help gets the how-to-book reply
+            self._needs_staff(msg, _("New sender asked for help."))
+            return
         if msg.partner_id and self._command(msg, text):
             return
 
@@ -262,7 +266,11 @@ class DhartiIntake(models.AbstractModel):
             vals['partner_id'] = partner.id
         msg.write(vals)
         who = partner or msg.partner_id
-        if msg.channel in ('sms', 'voice') and msg.kind != 'call':
+        if msg.channel in ('sms', 'voice', 'whatsapp') and msg.kind != 'call':
             # tell them the format; staff still sees the message
             target = who or self.env['res.partner'].new({'name': '', 'phone': msg.phone, 'dharti_lang': 'hi'})
-            self.env['dharti.message']._send(target, self.env['dharti.message']._render(target, 'help', channel='sms'))
+            Msg = self.env['dharti.message']
+            if msg.channel == 'whatsapp':  # they just wrote to us, so a WhatsApp reply is allowed
+                Msg._send(target, Msg._render(target, 'help'), channel='whatsapp')
+            else:
+                Msg._send(target, Msg._render(target, 'help', channel='sms'))

@@ -79,6 +79,7 @@
                             <field name="dharti_test_phone" placeholder="98xxxxxxxx"/>
                             <div class="mt8"><field name="dharti_test_redirect"/> <label for="dharti_test_redirect"/></div>
                             <div class="mt8"><field name="dharti_call_ask_name"/> <label for="dharti_call_ask_name"/></div>
+                            <div class="mt8"><field name="dharti_bill_by_hand"/> <label for="dharti_bill_by_hand"/></div>
                             <div class="mt8">
                                 <button name="action_dharti_test_sms" type="object" string="Send test SMS" class="btn btn-secondary me-2"/>
                                 <button name="action_dharti_test_whatsapp" type="object" string="Send test WhatsApp" class="btn btn-secondary me-2"/>

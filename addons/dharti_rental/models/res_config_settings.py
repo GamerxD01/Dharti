@@ -67,6 +67,9 @@ class ResConfigSettings(models.TransientModel):
                                     help="e.g. https://abc.trycloudflare.com - where Twilio and Meta reach this server.")
 
 
+    dharti_bill_by_hand = fields.Boolean(
+        'Office makes bills by hand', config_parameter='dharti.bill_by_hand',
+        help="Off (default): when the farmer confirms the job with the code or a signature, the bill is made at once and the farmer gets the amount and the UPI ID by call and SMS. On: jobs wait in 'Done, awaiting bill' for the office.")
     dharti_call_ask_name = fields.Boolean(
         'Always ask the caller\'s name', config_parameter='dharti.call_ask_name',
         help="Normally a caller Dharti already knows is greeted by name and not asked again. Tick this when several "

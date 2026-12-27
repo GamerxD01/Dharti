@@ -49,8 +49,8 @@ owner can't tell which machine made money.
 | 📋 | Office | The request is in **Requested** with name, machine, acres and village; Home counts it | |
 | 🗓️ | Office | Picks an operator, presses **Find slot**: the earliest time a machine and that operator are both free, after the drive from his last village | Farmer: "booked for 27 Dec, 6 AM, operator Ramesh" (call + SMS). Operator: "new job, accept in the app" |
 | 🚜 | Operator | `/operator` on his phone (Hindi or English, works offline): **Accept** → **Start** with the hour meter | Farmer: "Ramesh has taken your job, his number is …". Office: *In field*, machine *In a field* with Ramesh's name |
-| ✅ | Operator | **Finish**: end meter, area, photo of the field. Shows the bill; the farmer reads out an **OTP** | OTP, then "work done" |
-| 🧾 | Office | **Create bill** from the confirmed record → invoice with UPI QR, no GST → **Register payment** | A Hindi bill call + SMS with amount and UPI |
+| ✅ | Operator | **Finish**: end meter, area, photo of the field. Shows the bill; the farmer reads out an **OTP** (or signs) | OTP with the amount |
+| 🧾 | Automatic | The moment the farmer confirms (code or signature), the bill is made: Odoo invoice with UPI QR, no GST. Office only **Registers payment** (or turns on *Office makes bills by hand* in Settings) | A Hindi bill call + SMS with amount and UPI, right away |
 
 No app, no smartphone and no typing are needed on the farmer's side. A keypad press or a missed call reaches the
 same queue.
@@ -102,6 +102,7 @@ flowchart TB
 
 **🧾 Bills nobody argues about**
 - Hours from the meters minus stuck time, or confirmed acres, times the published rate. One invoice per job, no GST line.
+- **Billed automatically**: the moment the farmer agrees with the OTP or a signature, the Odoo invoice is posted and the farmer gets a Hindi call + SMS with the amount and the UPI ID. The office only records the payment. (Prefer to check first? Tick *Office makes bills by hand* in Settings.)
 - UPI QR and "pay after mandi" due dates.
 - Weekly reminders until paid. The farmer can ask with `बाकी`, and the office can press **Dharti calls them** for a Hindi dues call.
 
@@ -154,7 +155,7 @@ flowchart TB
 | `res.config.settings` + `ir.config_parameter` | Every provider key and switch, kept in the database, never in Git |
 | `mail.thread` tracking | Every state change, queue move, acceptance and breakdown in the record's history |
 | `i18n/hi.po` | The whole client in Hindi |
-| `TransactionCase` tests | **65 tests**: parsing, queue, no double booking, guided call, shared phone, billing, tools, demo safety, test mode, operator access |
+| `TransactionCase` tests | **66 tests**: parsing, queue, no double booking, guided call, shared phone, billing, tools, demo safety, test mode, operator access |
 
 ## Run it
 
@@ -172,7 +173,7 @@ The fleet, rates, operators and villages load on install. Provider keys go in **
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo \
   -d dharti -u dharti_rental --stop-after-init --no-http && docker compose restart odoo
 
-# run the 65 automated tests
+# run the 66 automated tests
 docker compose exec odoo odoo -c /etc/odoo/odoo.conf --db_host db --db_user odoo --db_password odoo \
   -d dharti -u dharti_rental --test-tags /dharti_rental --stop-after-init --no-http
 ```
@@ -189,7 +190,7 @@ addons/dharti_rental/
                  live/ (public page) · theme/ (Dharti colours on every Odoo screen)
   wizard/        breakdown · fleet setup · group booking · start / finish job
   i18n/hi.po     Hindi for the whole client
-  tests/         65 automated tests
+  tests/         66 automated tests
 voicebot/        Exotel audio in: beep, voice detection, keys, WAV to Odoo; plays the confirmation calls
 docs/            TECHNICAL (why every choice, PDF) · SETUP · JUDGE-QA (PDF) · demo run sheet · try-it guide
 TESTING.md       hands-on test steps mapped to the problem statement

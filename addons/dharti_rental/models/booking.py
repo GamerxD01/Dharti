@@ -572,8 +572,20 @@ class DhartiBooking(models.Model):
                                  q=self.billable_qty, u=dict(self.env['product.template']._fields['dharti_unit'].selection).get(self.service_unit),
                                  a=self.amount))
         self._suggest_follow_up()
+        if self._dharti_auto_bill():
+            # the farmer agreed to the numbers, so the bill is made now and the farmer gets the
+            # amount and the UPI ID by call + SMS (the 'billed' message) instead of a plain 'work done'
+            try:
+                self.sudo().action_create_invoice()
+                return True
+            except UserError as e:
+                self.message_post(body=_("Bill not made automatically: %s", e))
         self._send_farmer('done')
         return True
+
+    def _dharti_auto_bill(self):
+        param = self.env['ir.config_parameter'].sudo().get_param('dharti.bill_by_hand')
+        return param != 'True' and not self.env.context.get('dharti_demo_load')
 
     def _suggest_follow_up(self):
         nxt = self.service_id.dharti_follow_up_id

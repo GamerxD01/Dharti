@@ -93,14 +93,31 @@ class TestDharti(TransactionCase):
         self.assertAlmostEqual(b.amount, 2500.0)
         with self.assertRaises(ValidationError):
             b.job_confirm()
+        self.env['ir.config_parameter'].sudo().set_param('dharti.bill_by_hand', 'True')
         b.job_confirm(signature='aGVsbG8=')
-        self.assertEqual(b.state, 'done')
+        self.assertEqual(b.state, 'done')  # office bills by hand: the job waits
         self.assertEqual(self.tractor.dharti_engine_hours, 103.5)
         b.action_create_invoice()
         inv = b.invoice_id
         self.assertEqual(inv.state, 'posted')
         self.assertAlmostEqual(inv.amount_total, 2500.0)
         self.assertFalse(inv.invoice_line_ids.tax_ids)
+
+    def test_bill_made_when_farmer_agrees(self):
+        b = self._booking()
+        b.action_schedule()
+        b.job_start(100.0)
+        b.job_finish({'hour_meter_end': 102.0, 'field_photo': 'aGVsbG8='})
+        from unittest.mock import patch
+        Msg = type(self.env['dharti.message'])
+        keys = []
+        with patch.object(Msg, '_send_template', lambda self, partner, key, **kw: keys.append(key)):
+            b.job_confirm(signature='aGVsbG8=')
+        self.assertEqual(b.state, 'billed')
+        self.assertEqual(b.invoice_id.state, 'posted')
+        self.assertAlmostEqual(b.invoice_id.amount_total, 2000.0)
+        self.assertIn('billed', keys)  # the farmer gets the amount and UPI ID by call + SMS
+        self.assertNotIn('done', keys)
 
     def test_group_rate(self):
         g = self.env['dharti.farmer.group'].create({'name': 'Sarpanch group', 'discount_pct': 10})

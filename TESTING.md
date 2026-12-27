@@ -155,7 +155,7 @@ covered, a photo of the finished field and stuck minutes. The farmer confirms wi
 the screen.
 
 **18. Bill from the record**
-In Odoo, open that booking → **Create bill**.
+The bill is made by itself when the farmer confirms (code or signature), and the bill call + SMS with the UPI ID goes out at once. (If *Office makes bills by hand* is ticked in Settings, open the booking → **Create bill**.)
 → The bill shows the hour meter from → to (or acres covered). Stuck minutes are not charged unless **Bill idle
 time** is ticked. There is no GST line.
 

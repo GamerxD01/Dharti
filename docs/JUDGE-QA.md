@@ -167,7 +167,7 @@ SCSS variables prepended to Odoo's `web._assets_primary_variables` and `_seconda
 dark nav bar, the Mukta font), so every standard screen takes the Dharti look.
 
 **How is it tested?**
-65 automated tests (`TransactionCase`, tagged `post_install`), run with
+66 automated tests (`TransactionCase`, tagged `post_install`), run with
 `-u dharti_rental --test-tags /dharti_rental`. They cover parsing messages, the queue, no double booking, the
 guided call (read-back, 8 / 9, noise not taken as a name, shared phone), the job record and bill, tools, the demo
 safety rule, test mode, operator access and the owner's screens. External services are patched with `unittest.mock`.

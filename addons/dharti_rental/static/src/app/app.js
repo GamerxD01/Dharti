@@ -28,6 +28,7 @@
     "मैकेनिक और इंतज़ार कर रहे किसानों को तुरंत संदेश जाएगा।": "The mechanic and waiting farmers are told straight away.",
     "कोड लिखें या किसान से हस्ताक्षर करवाएं": "Enter the code or take the farmer's signature",
     "बिल ऑफ़िस से किसान के फ़ोन पर जाएगा।": "The office sends the bill to the farmer's phone.",
+    "बिल UPI के साथ किसान के फ़ोन पर भेज दिया गया।": "The bill, with the UPI ID, has been sent to the farmer's phone.", "बिल गया": "Billed",
     "ऑफ़िस से काम मिलते ही यहाँ दिखेगा।": "Jobs from the office show up here.",
     "या किसान यहाँ हस्ताक्षर करें": "or the farmer signs here", "फिर से नापें": "Measure again", "नापना शुरू": "Start measuring",
     "से कम है। फिर भी आगे बढ़ें?": "is lower than the last reading. Go ahead anyway?",
@@ -273,6 +274,7 @@
     const jobs = [...state.jobs].sort((a, b) => (order[a.state] - order[b.state]) || a.start_iso.localeCompare(b.start_iso));
     const tag = (j) => j.state === "in_progress" ? `<span class="tag live">${j.ended ? "पुष्टि बाकी" : "चालू"}</span>`
       : j.state === "done" ? `<span class="tag done">पूरा</span>`
+      : j.state === "billed" ? `<span class="tag done">बिल गया</span>`
       : !j.accepted ? `<span class="tag new">नया काम</span>` : `<span class="tag">${esc(j.date)}</span>`;
     $app.innerHTML = `${topBar(false)}
       <main class="page">
@@ -399,7 +401,7 @@
       body = `<section class="receipt"><h2>काम पूरा</h2>
         <div class="line"><span>${UNIT[j.unit] || ""}</span><span class="dots"></span><span class="mono">${fmt(j.qty, 2)}</span></div>
         <div class="line total"><span>कुल</span><span class="dots"></span><span class="mono">${money(j.amount)}</span></div>
-        <p class="muted" style="font-size:15px">बिल ऑफ़िस से किसान के फ़ोन पर जाएगा।</p></section>`;
+        <p class="muted" style="font-size:15px">${j.state === "billed" ? "बिल UPI के साथ किसान के फ़ोन पर भेज दिया गया।" : "बिल ऑफ़िस से किसान के फ़ोन पर जाएगा।"}</p></section>`;
       dock = `<button class="btn ghost" data-act="home">सूची पर लौटें</button>`;
     }
     $app.innerHTML = `${topBar(true)}<main class="page" style="padding-top:0">${header(j)}${steps(j)}${body}</main>

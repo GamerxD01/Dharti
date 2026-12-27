@@ -110,7 +110,7 @@ class DhartiOperatorApp(http.Controller):
         jobs = request.env['dharti.booking'].sudo().search([
             ('operator_id', '=', op.id),
             '|', ('state', '=', 'in_progress'),
-            '&', ('state', 'in', ('scheduled', 'done')), ('start_dt', '>=', fields.Datetime.to_string(start))],
+            '&', ('state', 'in', ('scheduled', 'done', 'billed')), ('start_dt', '>=', fields.Datetime.to_string(start))],
             order='start_dt', limit=30)
         return {'operator': op.name, 'jobs': [self._serialize(j) for j in jobs],
                 'server_time': fields.Datetime.now().isoformat()}

@@ -237,7 +237,7 @@ addons/dharti_rental/
   i18n/hi.po     Hindi for the whole client
   tests/         66 automated tests
 voicebot/        Exotel audio in: beep, voice detection, keys, WAV to Odoo; plays the confirmation calls
-docs/            TECHNICAL (why every choice, PDF) · SETUP · JUDGE-QA (PDF) · demo run sheet · try-it guide
+docs/            TECHNICAL (why every choice, PDF) · SETUP · JUDGE-QA (PDF) · demo run sheet · try-it guide · screenshots/
 TESTING.md       hands-on test steps mapped to the problem statement
 ```
 

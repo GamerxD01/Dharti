@@ -17,7 +17,7 @@
   <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-1E1A15?style=flat-square">
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-2E5E4E?style=flat-square">
   <img alt="OWL" src="https://img.shields.io/badge/UI-OWL%20%2B%20QWeb-A8730C?style=flat-square">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-65%20passing-2E5E4E?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-66%20passing-2E5E4E?style=flat-square">
   <img alt="Languages" src="https://img.shields.io/badge/हिंदी%20%7C%20English-switch-8A4B2A?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-LGPL--3-4A433A?style=flat-square">
 </p>
@@ -40,6 +40,8 @@ about 1,200 small farmers in 40 villages near Indore, with 10 operators. Today i
 requests are forgotten, the schedule lives in one diary, bigha and acres are argued over at payment time, and the
 owner can't tell which machine made money.
 
+<img src="docs/screenshots/problem.jpg" alt="The business today: one fleet, one diary, a thousand calls">
+
 ## The whole loop, in seven steps
 
 | | Who | What happens | What the phone gets |
@@ -55,7 +57,33 @@ owner can't tell which machine made money.
 No app, no smartphone and no typing are needed on the farmer's side. A keypad press or a missed call reaches the
 same queue.
 
+## See it work
+
+Real footage from the hackathon test run: Gopal Varma books a seed drill by phone, Ravi Kishan uses the same phone on
+WhatsApp, Ramesh Patidar does the job, and the bill arrives by itself.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/phone-call.jpg" alt="1 · Gopal calls from an ordinary phone. Dharti asks one thing at a time and reads it all back"><br><sub>1 · Gopal calls from an ordinary phone. Dharti asks one thing at a time and reads it all back</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/whatsapp-voice-note.jpg" alt="2 · Same phone, new name: a WhatsApp voice note becomes its own farmer"><br><sub>2 · Same phone, new name: a WhatsApp voice note becomes its own farmer</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/find-slot.jpg" alt="3 · The office picks Ramesh and presses Find slot: machine + operator + drive time, no overlaps"><br><sub>3 · The office picks Ramesh and presses Find slot: machine + operator + drive time, no overlaps</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/operator-accepts.jpg" alt="4 · Ramesh accepts in the operator app (Hindi or English, works offline)"><br><sub>4 · Ramesh accepts in the operator app (Hindi or English, works offline)</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/bill-on-operator-phone.jpg" alt="5 · The bill is on his screen before he leaves: 2.40 acres × ₹900, no GST"><br><sub>5 · The bill is on his screen before he leaves: 2.40 acres × ₹900, no GST</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/billed-automatically.jpg" alt="6 · Gopal agrees with the OTP and the job is billed automatically"><br><sub>6 · Gopal agrees with the OTP and the job is billed automatically</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/invoice-paid.jpg" alt="7 · A real Odoo invoice, made by Dharti. The office only records the payment"><br><sub>7 · A real Odoo invoice, made by Dharti. The office only records the payment</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/owner-home.jpg" alt="8 · The owner's Home: waiting, today's jobs, dues, and profit after costs"><br><sub>8 · The owner's Home: waiting, today's jobs, dues, and profit after costs</sub></td>
+</tr>
+</table>
+
 ## How it fits together
+
+<img src="docs/screenshots/how-it-works.jpg" alt="How Dharti works: one record, end to end">
 
 ```mermaid
 flowchart TB
@@ -123,6 +151,23 @@ flowchart TB
 - **Demo season**: one button adds ten weeks of farmers, jobs, bills, payments, diesel, tools and repairs, all through the real rules. Demo farmers are never contacted, and **Remove demo data** takes it all out.
 - **Test mode** sends every call and message to one phone, marked `[टेस्ट: name]`, so the whole loop can be shown with a single phone.
 - `/dharti/live` is a public showcase with no login and no phone numbers.
+
+## The owner's side
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/day-plan.jpg" alt="Day plan: every machine's day, drive time hatched, one booking per machine"><br><sub>Day plan: every machine's day, drive time hatched, one booking per machine</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/machines.jpg" alt="Machines: where each one is right now, servicing every 250 engine hours"><br><sub>Machines: where each one is right now, servicing every 250 engine hours</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/tools.jpg" alt="Tools given out: ₹1,000 deposit, late days in red"><br><sub>Tools given out: ₹1,000 deposit, late days in red</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/public-queue.jpg" alt="Public queue board: every farmer sees exactly where they stand"><br><sub>Public queue board: every farmer sees exactly where they stand</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/hindi.jpg" alt="The whole app in Hindi with one tap"><br><sub>The whole app in Hindi with one tap</sub></td>
+<td width="50%" valign="top"></td>
+</tr>
+</table>
 
 ## Every scene in the problem statement
 
